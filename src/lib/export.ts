@@ -566,6 +566,9 @@ export async function createMasterListWordBlob(
         ])
 
   const tocEntries: { label: string; bookmark: string }[] = []
+  // The summary is the first entry and the first table after the contents:
+  // title page, contents, summary, then the rosters.
+  tocEntries.push({ label: 'MASTER LIST SUMMARY', bookmark: 'toc_summary' })
   const makeTocEntry = (label: string, bookmark: string) =>
     new Paragraph({
       tabStops: [
@@ -644,58 +647,6 @@ export async function createMasterListWordBlob(
       addRosterTable(hierarchyChildren, section.title, body)
     }
   }
-  tocEntries.push({
-    label: 'MASTER LIST SUMMARY',
-    bookmark: 'toc_summary',
-  })
-
-  children.push(
-    makeParagraph('MASTER LIST', {
-      align: AlignmentType.CENTER,
-      font: 'Segoe Script',
-      size: 52,
-      after: 200,
-    }),
-    makeParagraph(choirName, {
-      align: AlignmentType.CENTER,
-      size: 28,
-      bold: true,
-      after: 100,
-    }),
-    makeParagraph(`As of ${timestampDate} - ${timestampTime}`, {
-      align: AlignmentType.CENTER,
-    }),
-    new Paragraph({
-      pageBreakBefore: true,
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 240 },
-      children: [
-        new TextRun({
-          text: 'TABLE OF CONTENTS',
-          font: 'Segoe Script',
-          size: 36,
-        }),
-      ],
-    }),
-    ...tocEntries.map((entry) => makeTocEntry(entry.label, entry.bookmark)),
-    new Paragraph({
-      pageBreakBefore: true,
-      includeIfEmpty: true,
-      text: '',
-    }),
-    ...rosterChildren,
-    ...(inactiveChildren.length > 0
-      ? [
-          new Paragraph({
-            pageBreakBefore: true,
-            includeIfEmpty: true,
-            text: '',
-          }),
-          ...inactiveChildren,
-        ]
-      : []),
-    ...hierarchyChildren,
-  )
 
   const summaryColumnWidths = [tableWidth - 1520, 1520]
   const summaryHeader = new TableRow({
@@ -735,19 +686,66 @@ export async function createMasterListWordBlob(
       ],
     })
   })
+  const summaryTable = new Table({
+    width: { size: tableWidth, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    borders,
+    rows: [summaryHeader, ...summaryRows],
+    columnWidths: summaryColumnWidths,
+  })
+
   children.push(
+    makeParagraph('MASTER LIST', {
+      align: AlignmentType.CENTER,
+      font: 'Segoe Script',
+      size: 52,
+      after: 200,
+    }),
+    makeParagraph(choirName, {
+      align: AlignmentType.CENTER,
+      size: 28,
+      bold: true,
+      after: 100,
+    }),
+    makeParagraph(`As of ${timestampDate} - ${timestampTime}`, {
+      align: AlignmentType.CENTER,
+    }),
+    new Paragraph({
+      pageBreakBefore: true,
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 240 },
+      children: [
+        new TextRun({
+          text: 'TABLE OF CONTENTS',
+          font: 'Segoe Script',
+          size: 36,
+        }),
+      ],
+    }),
+    ...tocEntries.map((entry) => makeTocEntry(entry.label, entry.bookmark)),
     new Paragraph({
       pageBreakBefore: true,
       includeIfEmpty: true,
       text: '',
     }),
-    new Table({
-      width: { size: tableWidth, type: WidthType.DXA },
-      layout: TableLayoutType.FIXED,
-      borders,
-      rows: [summaryHeader, ...summaryRows],
-      columnWidths: summaryColumnWidths,
+    summaryTable,
+    new Paragraph({
+      pageBreakBefore: true,
+      includeIfEmpty: true,
+      text: '',
     }),
+    ...rosterChildren,
+    ...(inactiveChildren.length > 0
+      ? [
+          new Paragraph({
+            pageBreakBefore: true,
+            includeIfEmpty: true,
+            text: '',
+          }),
+          ...inactiveChildren,
+        ]
+      : []),
+    ...hierarchyChildren,
   )
 
   const footer = new Paragraph({

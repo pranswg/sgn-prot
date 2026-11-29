@@ -921,7 +921,10 @@ boundaries, so a change in one feature rarely reaches another.
   `members`, `references`, and `sort` as props. Attendance is no longer a tab
   here; it is its own page (see **attendance** below).
   The **PDF and Word Master List** open on a title page, then a table of
-  contents, then the roster. The inactive quick-reference tables come from
+  contents, then the Master List Summary on page 3, then the roster. The
+  summary table is the same one in both renderers and always sits directly
+  after the contents rather than on the last page. The inactive quick-reference
+  tables come from
   `inactiveMasterListPdfSections` (`masterListPdfData.ts`): Inactive Women and
   Inactive Men (Babae/Lalaki for PNK) by name, plus one Inactive Nagsasanay
   table, appended after the roster while the main sections still list everyone.

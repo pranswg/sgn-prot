@@ -145,6 +145,72 @@ export async function exportMasterListPdf(
   const { contentSections, hierarchySections } =
     splitMasterListPdfSections(sections)
   const tableWidth = pageWidth - PAGE_MARGIN * 2
+
+  // The summary opens the document proper: title page (1), contents (2), then
+  // the summary on page 3. The rosters start on the next page so the summary
+  // never shares its page with a table.
+  const summaryDetails = summarizeMasterList(
+    members,
+    trainees,
+    voices,
+    choir,
+    dutyRoles,
+  )
+  const summaryRows = summaryDetails.map(
+    (row) => [row.category, row.kind === 'item' ? String(row.count) : ''],
+  )
+  tocEntries.push({
+    title: 'MASTER LIST SUMMARY',
+    page: doc.getCurrentPageInfo().pageNumber,
+  })
+  autoTable(doc, {
+    startY: PAGE_MARGIN,
+    margin: {
+      left: PAGE_MARGIN,
+      right: PAGE_MARGIN,
+      bottom: FOOTER_MARGIN,
+    },
+    head: [['MASTER LIST SUMMARY', 'COUNT']],
+    body: summaryRows,
+    showHead: 'everyPage',
+    pageBreak: 'auto',
+    rowPageBreak: 'avoid',
+    theme: 'grid',
+    columnStyles: {
+      0: { cellWidth: tableWidth - 76, halign: 'left' },
+      1: { cellWidth: 76, halign: 'center' },
+    },
+    styles: {
+      font: 'BookAntiqua',
+      fontStyle: 'normal',
+      fontSize: 12,
+      textColor: 0,
+      lineColor: 0,
+      lineWidth: 0.45,
+      cellPadding: { top: 6, right: 8, bottom: 6, left: 8 },
+    },
+    headStyles: {
+      font: 'BookAntiqua',
+      fontStyle: 'bold',
+      fontSize: 12,
+      fillColor: [255, 255, 255],
+      textColor: 0,
+      halign: 'center',
+      minCellHeight: 28,
+    },
+    didParseCell: (data) => {
+      if (data.section === 'body') {
+        const summaryRow = summaryDetails[data.row.index]
+        if (summaryRow?.kind === 'section') {
+          data.cell.styles.fontStyle = 'bold'
+          data.cell.styles.fillColor = [242, 242, 242]
+        }
+      }
+    },
+  })
+  doc.addPage()
+  nextY = PAGE_MARGIN
+
   const renderSections = (renderedSections: typeof sections) => {
     for (const section of renderedSections) {
       const rows =
@@ -293,67 +359,6 @@ export async function exportMasterListPdf(
       doc.text('No assigned rankings', PAGE_MARGIN, nextY)
     }
   }
-
-  const summaryDetails = summarizeMasterList(
-    members,
-    trainees,
-    voices,
-    choir,
-    dutyRoles,
-  )
-  const summaryRows = summaryDetails.map(
-    (row) => [row.category, row.kind === 'item' ? String(row.count) : ''],
-  )
-  doc.addPage()
-  tocEntries.push({
-    title: 'MASTER LIST SUMMARY',
-    page: doc.getNumberOfPages(),
-  })
-  autoTable(doc, {
-    startY: PAGE_MARGIN,
-    margin: {
-      left: PAGE_MARGIN,
-      right: PAGE_MARGIN,
-      bottom: FOOTER_MARGIN,
-    },
-    head: [['MASTER LIST SUMMARY', 'COUNT']],
-    body: summaryRows,
-    showHead: 'everyPage',
-    pageBreak: 'auto',
-    rowPageBreak: 'avoid',
-    theme: 'grid',
-    columnStyles: {
-      0: { cellWidth: tableWidth - 76, halign: 'left' },
-      1: { cellWidth: 76, halign: 'center' },
-    },
-    styles: {
-      font: 'BookAntiqua',
-      fontStyle: 'normal',
-      fontSize: 12,
-      textColor: 0,
-      lineColor: 0,
-      lineWidth: 0.45,
-      cellPadding: { top: 6, right: 8, bottom: 6, left: 8 },
-    },
-    headStyles: {
-      font: 'BookAntiqua',
-      fontStyle: 'bold',
-      fontSize: 12,
-      fillColor: [255, 255, 255],
-      textColor: 0,
-      halign: 'center',
-      minCellHeight: 28,
-    },
-    didParseCell: (data) => {
-      if (data.section === 'body') {
-        const summaryRow = summaryDetails[data.row.index]
-        if (summaryRow?.kind === 'section') {
-          data.cell.styles.fontStyle = 'bold'
-          data.cell.styles.fillColor = [242, 242, 242]
-        }
-      }
-    },
-  })
 
   doc.setPage(2)
   doc.setFont('SegoeScript', 'normal')

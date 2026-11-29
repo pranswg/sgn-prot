@@ -30,6 +30,7 @@ import { canAccessPage } from '@/lib/rbac'
 import { useSidebarStore } from '@/store/sidebarStore'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { MasterListPage } from '@/features/master-list/MasterListPage'
+import { AttendancePage } from '@/features/attendance/AttendancePage'
 import { MembersHistoryPage } from '@/features/members-history/MembersHistoryPage'
 import { TraineePage } from '@/features/trainees/TraineePage'
 import { KoroMakerPage } from '@/features/koro-maker/KoroMakerPage'
@@ -82,6 +83,10 @@ function CurrentPage() {
       return <MasterListPage choir="aws" />
     case 'pnk-master-list':
       return <MasterListPage choir="pnk" />
+    case 'attendance':
+      return <AttendancePage choir="aws" />
+    case 'pnk-attendance':
+      return <AttendancePage choir="pnk" />
     case 'members-history':
       return <MembersHistoryPage choir="aws" />
     case 'pnk-members-history':
@@ -122,12 +127,26 @@ const PAGE_META: Record<
     title: 'Dashboard',
     subtitle: 'Choir overview, upcoming Suguan, and quick actions.',
   },
+  'attendance': {
+    group: 'AWS Choir',
+    groupTarget: 'master-list',
+    title: 'AWS Attendance',
+    subtitle:
+      'Mark each worship session and print the signed attendance sheet.',
+  },
   'master-list': {
     group: 'AWS Choir',
     groupTarget: 'master-list',
     title: 'AWS Master List',
     subtitle:
       'Manage Adult Worship Service members, voice assignments, and choir positions.',
+  },
+  'pnk-attendance': {
+    group: 'PNK Choir',
+    groupTarget: 'pnk-master-list',
+    title: 'PNK Attendance',
+    subtitle:
+      'Mark each PNK session and print the signed attendance sheet.',
   },
   'pnk-master-list': {
     group: 'PNK Choir',
@@ -322,6 +341,8 @@ export function Layout() {
         */}
         {page !== 'master-list' &&
           page !== 'pnk-master-list' &&
+          page !== 'attendance' &&
+          page !== 'pnk-attendance' &&
           page !== 'members-history' &&
           page !== 'pnk-members-history' &&
           page !== 'trainees' &&

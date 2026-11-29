@@ -325,6 +325,7 @@ export function TraineePage({ choir = 'aws' }: { choir?: Choir }) {
         members={masterListMembers}
         dutyRoles={dutyRoles}
         localeName={localeName}
+        choir={choir}
       />
 
       <TraineeTransferDialog

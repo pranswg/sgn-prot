@@ -1,13 +1,13 @@
 import type { FileChild } from 'docx'
 import type { SuguanDocFormat } from '@/core/types/suguan'
-import type { MasterListAttendanceOptions } from './masterListAttendancePdf'
+import type { AttendanceSheetOptions } from './attendancePdf'
 import {
   attendanceNameFontSize,
-  buildMasterListAttendanceSheets,
+  buildAttendanceSheetSections,
   fitAttendanceRowHeights,
   formatAttendanceDateSummary,
-  paginateMasterListAttendanceRows,
-} from './masterListAttendance'
+  paginateAttendanceSheetRows,
+} from './attendanceSheet'
 import { createAttendanceDatePanels } from '@/lib/attendanceDatePanels'
 import { formatDateKeyNumeric, isDateKey } from '@/lib/phDate'
 import { docMarginsMm, docPaperDimensionsMm, normalizeDocFormat } from '@/lib/suguanUtils'
@@ -23,15 +23,15 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url)
 }
 
-export async function exportMasterListAttendanceWord(
-  options: MasterListAttendanceOptions,
+export async function exportAttendanceWord(
+  options: AttendanceSheetOptions,
 ): Promise<void> {
-  const blob = await createMasterListAttendanceWordBlob(options)
+  const blob = await createAttendanceWordBlob(options)
   downloadBlob(blob, options.filename)
 }
 
-export async function createMasterListAttendanceWordBlob(
-  options: MasterListAttendanceOptions,
+export async function createAttendanceWordBlob(
+  options: AttendanceSheetOptions,
 ): Promise<Blob> {
   const {
     AlignmentType,
@@ -77,7 +77,7 @@ export async function createMasterListAttendanceWordBlob(
   const dimensions = docPaperDimensionsMm(format)
   const margins = docMarginsMm(format)
 
-  const sheets = buildMasterListAttendanceSheets(
+  const sheets = buildAttendanceSheetSections(
     members,
     voices,
     groupByVoice ? selectedVoiceIds : null,
@@ -156,7 +156,7 @@ export async function createMasterListAttendanceWordBlob(
     )
     const memberRowHeight = fit.memberRowHeight + nameSpacing
     const sectionRowHeight = fit.sectionRowHeight
-    const rowPages = paginateMasterListAttendanceRows(
+    const rowPages = paginateAttendanceSheetRows(
       sheet.rows,
       continuationPageHeight,
       continuationFinalPageHeight,

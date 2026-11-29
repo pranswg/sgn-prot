@@ -20,7 +20,10 @@ import {
   summarizeMasterList,
 } from '@/lib/masterListPdfData'
 import type { DutyRole } from '@/core/types/suguan'
-import { exportFileName } from '@/lib/exportNaming'
+import {
+  exportFileName,
+  masterListExportDocumentName,
+} from '@/lib/exportNaming'
 import {
   MASTER_LIST_PAPER_SIZES,
   type MasterListPaperSize,
@@ -393,5 +396,7 @@ export async function exportMasterListPdf(
     )
   }
 
-  doc.save(filename ?? exportFileName('Master List', 'pdf'))
+  doc.save(
+    filename ?? exportFileName(masterListExportDocumentName('all', choir), 'pdf'),
+  )
 }

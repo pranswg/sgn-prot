@@ -7,6 +7,11 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { buildExtraOccasionSheetSuguan } from './extraOccasionData'
 import type { ExtraOccasionExportOptions } from './extraOccasionExport'
 
+/** The Pagtupad date leads the filename; a disabled column contributes none. */
+function occasionDate(options: ExtraOccasionExportOptions): string {
+  return options.pagtupad.enabled ? options.pagtupad.date : ''
+}
+
 function sharedSheetSuguan(options: ExtraOccasionExportOptions): Suguan {
   const config: ExtraOccasionSuguanConfig = {
     ...options.suguan.extraOccasion,
@@ -37,7 +42,10 @@ export async function exportExtraOccasionExcel(
     options.members,
     options.docFormat,
     options.filename ??
-      exportFileName(extraOccasionExportDocumentName(occasionName), 'xlsx'),
+      exportFileName(
+        extraOccasionExportDocumentName(occasionName, occasionDate(options)),
+        'xlsx',
+      ),
   )
 }
 
@@ -53,7 +61,10 @@ export async function exportExtraOccasionDocx(
     options.members,
     options.docFormat,
     options.filename ??
-      exportFileName(extraOccasionExportDocumentName(occasionName), 'docx'),
+      exportFileName(
+        extraOccasionExportDocumentName(occasionName, occasionDate(options)),
+        'docx',
+      ),
   )
 }
 
@@ -71,7 +82,10 @@ export async function exportExtraOccasionPdf(
     undefined,
     'download',
     options.filename ??
-      exportFileName(extraOccasionExportDocumentName(occasionName), 'pdf'),
+      exportFileName(
+        extraOccasionExportDocumentName(occasionName, occasionDate(options)),
+        'pdf',
+      ),
   )
 }
 

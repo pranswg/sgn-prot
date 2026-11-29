@@ -1,40 +1,92 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  attendanceExportDocumentName,
+  coverageExportLabel,
   exportFileName,
   extraOccasionExportDocumentName,
+  koroExportDocumentName,
   masterListExportDocumentName,
   masterListExportGroupLabel,
   sanitizeExportName,
   suguanExportGroupLabel,
+  traineeAttendanceExportDocumentName,
 } from './exportNaming.ts'
 
-test('exportFileName builds `{timestamp} - {name}.{ext}`', () => {
+test('exportFileName builds `{name} - {timestamp}.{ext}`', () => {
   assert.equal(
     exportFileName('Women Choir Suguan', 'pdf', '20261008_07-00PM'),
-    '20261008_07-00PM - Women Choir Suguan.pdf',
+    'Women Choir Suguan - 20261008_07-00PM.pdf',
   )
 })
 
 test('exportFileName uppercases and dedots the extension', () => {
   assert.equal(
     exportFileName('Master List', '.xlsx', '20261008_07-00PM'),
-    '20261008_07-00PM - Master List.xlsx',
+    'Master List - 20261008_07-00PM.xlsx',
   )
   assert.equal(
     exportFileName('Audit Logs', 'JSON', '20261008_07-00PM'),
-    '20261008_07-00PM - Audit Logs.json',
+    'Audit Logs - 20261008_07-00PM.json',
   )
 })
 
 test('exportFileName defaults the timestamp to the PHT stamp', () => {
   const name = exportFileName('Trainees List', 'pdf')
-  assert.match(name, /^\d{8}_\d{2}-\d{2}[AP]M - Trainees List\.pdf$/)
+  assert.match(name, /^Trainees List - \d{8}_\d{2}-\d{2}[AP]M\.pdf$/)
 })
 
-test('Extra Occasion export names use the occasion name', () => {
+test('coverageExportLabel names the three Suguan coverage templates', () => {
+  assert.equal(coverageExportLabel('midweek-2w'), 'Midweek')
+  assert.equal(coverageExportLabel('weekend-2w'), 'Weekend')
+  assert.equal(coverageExportLabel('one-week'), 'One Week')
+  assert.equal(coverageExportLabel(undefined), '')
+})
+
+test('attendanceExportDocumentName tags the choir and the sheet title', () => {
+  assert.equal(
+    attendanceExportDocumentName('Sunday Service', 'aws'),
+    'AWS Attendance - Sunday Service',
+  )
+  assert.equal(attendanceExportDocumentName('  ', 'pnk'), 'PNK Attendance')
+  assert.equal(attendanceExportDocumentName('Practice'), 'AWS Attendance - Practice')
+})
+
+test('traineeAttendanceExportDocumentName tags the choir', () => {
+  assert.equal(
+    traineeAttendanceExportDocumentName('aws'),
+    'AWS Nagsasanay Attendance',
+  )
+  assert.equal(
+    traineeAttendanceExportDocumentName('pnk'),
+    'PNK Nagsasanay Attendance',
+  )
+})
+
+test('koroExportDocumentName leads with the document kind', () => {
+  assert.equal(koroExportDocumentName('Sunday Choir', 'seating'), 'Koro Seating - Sunday Choir')
+  assert.equal(koroExportDocumentName('Sunday Choir', 'suguan'), 'Koro Suguan - Sunday Choir')
+  assert.equal(koroExportDocumentName('  ', 'seating'), 'Koro Seating')
+})
+
+test('Extra Occasion names lead with the Pagtupad date', () => {
+  assert.equal(
+    extraOccasionExportDocumentName('Wedding', '2026-12-12'),
+    'Dec 12, 2026 Wedding Suguan',
+  )
+  assert.equal(
+    extraOccasionExportDocumentName('  ', '2026-12-12'),
+    'Dec 12, 2026 Extra Occasion Suguan',
+  )
+})
+
+test('Extra Occasion names omit an absent or invalid date', () => {
   assert.equal(extraOccasionExportDocumentName('Kasal'), 'Kasal Suguan')
   assert.equal(extraOccasionExportDocumentName('  '), 'Extra Occasion Suguan')
+  assert.equal(
+    extraOccasionExportDocumentName('Kasal', 'not-a-date'),
+    'Kasal Suguan',
+  )
 })
 
 test('sanitizeExportName strips characters a file system rejects', () => {

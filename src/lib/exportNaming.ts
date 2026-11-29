@@ -1,20 +1,26 @@
 /**
  * One filename convention for every export-compatible feature in the app.
  *
- *   {YYYYMMDD}_{hh-mmAMPM} - {Document Name}.{extension}
+ *   {Document Name} - {YYYYMMDD}_{hh-mmAMPM}.{extension}
  *
- * e.g. `20261008_07-00PM - Women Choir Suguan.pdf`
+ * e.g. `Women Choir Suguan - Midweek - Pagsamba - 20261008_07-00PM.pdf`
  *
- * The timestamp half is Philippine time on purpose (like every date in the
- * app) and the document name is sanitised so the generated file never trips
- * an operating-system filename rule. Every export that downloads a file builds
- * its name through `exportFileName` — never a hand-rolled stamp — so a new
- * export follows the convention by construction.
+ * The document name comes first because it is what the user recognises in a
+ * download folder; the timestamp only disambiguates two exports of the same
+ * document and therefore sits last. Every name also states the module it came
+ * from, and the choir tag where both choirs can export the same kind of
+ * document.
+ *
+ * The timestamp is Philippine time on purpose (like every date in the app) and
+ * the document name is sanitised so the generated file never trips an
+ * operating-system filename rule. Every export that downloads a file builds its
+ * name through `exportFileName` — never a hand-rolled stamp — so a new export
+ * follows the convention by construction.
  */
-import type { SuguanGroup } from '@/core/types/suguan'
+import type { SuguanCoverageTemplate, SuguanGroup } from '@/core/types/suguan'
 import type { Choir } from '@/core/types/member'
 import { CHOIR_LABELS } from './choirs'
-import { filenameTimestampPHT } from './phDate'
+import { filenameTimestampPHT, formatDateKey, isDateKey } from './phDate'
 
 /** Characters Windows and other platforms reject inside a filename. */
 const UNSAFE_FILENAME_CHARS = /[<>:"/\\|?*]+/g
@@ -30,7 +36,7 @@ export function sanitizeExportName(name: string): string {
 
 /**
  * Builds a fully-formed export filename:
- * `{timestamp} - {Document Name}.{ext}`.
+ * `{Document Name} - {timestamp}.{ext}`.
  *
  * `timestamp` defaults to the PHT stamp captured when the name is built, so a
  * preview dialog can build the name up front and re-use the same value when
@@ -43,12 +49,71 @@ export function exportFileName(
   timestamp = filenameTimestampPHT(),
 ): string {
   const extension = ext.replace(/^\./, '').toLowerCase()
-  return `${timestamp} - ${sanitizeExportName(documentName)}.${extension}`
+  return `${sanitizeExportName(documentName)} - ${timestamp}.${extension}`
 }
 
-export function extraOccasionExportDocumentName(occasionName: string): string {
+/**
+ * The coverage word in a Choir Suguan filename: the printed sheet covers a
+ * midweek pair, a weekend pair, or one full week, and two exports of the same
+ * service type are otherwise indistinguishable. An unknown template yields an
+ * empty label so the segment is simply omitted.
+ */
+export function coverageExportLabel(
+  template: SuguanCoverageTemplate | null | undefined,
+): string {
+  if (template === 'midweek-2w') return 'Midweek'
+  if (template === 'weekend-2w') return 'Weekend'
+  if (template === 'one-week') return 'One Week'
+  return ''
+}
+
+/**
+ * `AWS Attendance - Sunday Service` — the attendance sheet's module-first
+ * document name. The title is optional; a blank one leaves the choir tag.
+ */
+export function attendanceExportDocumentName(
+  title: string,
+  choir: Choir = 'aws',
+): string {
+  const base = `${CHOIR_LABELS[choir]} Attendance`
+  const name = title.trim()
+  return name ? `${base} - ${name}` : base
+}
+
+/** `AWS Nagsasanay Attendance`, `PNK Nagsasanay Attendance`. */
+export function traineeAttendanceExportDocumentName(
+  choir: Choir = 'aws',
+): string {
+  return `${CHOIR_LABELS[choir]} Nagsasanay Attendance`
+}
+
+/**
+ * `Koro Seating - {title}` / `Koro Suguan - {title}` — a Koro document is one
+ * saved chart, so the chart's title is the part that tells two exports apart.
+ */
+export function koroExportDocumentName(
+  title: string,
+  kind: 'seating' | 'suguan',
+): string {
+  const base = kind === 'seating' ? 'Koro Seating' : 'Koro Suguan'
+  const name = title.trim()
+  return name ? `${base} - ${name}` : base
+}
+
+/**
+ * `Dec 12, 2026 Wedding Suguan` — an Extra Occasion is a one-off event, so its
+ * Pagtupad date leads the name. A blank name falls back to the generic
+ * `Extra Occasion Suguan`, and an absent date drops the prefix entirely.
+ */
+export function extraOccasionExportDocumentName(
+  occasionName: string,
+  pagtupadDate?: string,
+): string {
   const name = occasionName.trim()
-  return name ? `${name} Suguan` : 'Extra Occasion Suguan'
+  const document = name ? `${name} Suguan` : 'Extra Occasion Suguan'
+  return isDateKey(pagtupadDate)
+    ? `${formatDateKey(pagtupadDate)} ${document}`
+    : document
 }
 
 /**

@@ -401,7 +401,10 @@ export function MultipleExtraOccasionPlanner() {
     }
     const occasionName = plannerOccasionLabel(selected, Math.max(selectedIndex, 0))
     const filename = exportFileName(
-      extraOccasionExportDocumentName(occasionName),
+      extraOccasionExportDocumentName(
+        occasionName,
+        selected.state.pagtupad.enabled ? selected.state.pagtupad.date : '',
+      ),
       kind,
     )
     requestExport({
@@ -450,6 +453,7 @@ export function MultipleExtraOccasionPlanner() {
           blob,
           extraOccasionExportDocumentName(
             plannerOccasionLabel(selected, Math.max(selectedIndex, 0)),
+            selected.state.pagtupad.enabled ? selected.state.pagtupad.date : '',
           ),
         )
       } catch (error) {

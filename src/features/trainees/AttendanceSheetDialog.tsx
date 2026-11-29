@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CalendarDays, ChevronDown, FileDown } from 'lucide-react'
 import { toast } from 'sonner'
-import type { Member, Trainee } from '@/core/types/member'
+import type { Choir, Member, Trainee } from '@/core/types/member'
 import type { DutyRole } from '@/core/types/suguan'
 import { resolvePmDutyRole } from '@/core/constants/dutyRoles'
 import { memberHasRank } from '@/lib/memberRanks'
@@ -69,6 +69,7 @@ interface AttendanceSheetDialogProps {
   members: Member[]
   dutyRoles: DutyRole[]
   localeName: string
+  choir: Choir
 }
 
 export function AttendanceSheetDialog({
@@ -78,6 +79,7 @@ export function AttendanceSheetDialog({
   members,
   dutyRoles,
   localeName,
+  choir,
 }: AttendanceSheetDialogProps) {
   const isMobile = useIsMobile()
   const initialStart = todayPHT()
@@ -181,6 +183,7 @@ export function AttendanceSheetDialog({
           .join(' '),
         paperSize,
         orientation,
+        choir,
       })
       onOpenChange(false)
     } catch (error) {

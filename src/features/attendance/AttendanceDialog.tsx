@@ -35,11 +35,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { formatDateKeyLongDate, isDateKey, todayPHT, type DateKey } from '@/lib/phDate'
-import type { MasterListAttendanceOptions } from './masterListAttendancePdf'
+import type { AttendanceSheetOptions } from './attendancePdf'
 
-export type MasterListAttendanceExportFormat = 'pdf' | 'docx'
+export type AttendanceExportFormat = 'pdf' | 'docx'
 
-interface MasterListAttendanceDialogProps {
+interface AttendanceDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   choir: Choir
@@ -49,7 +49,7 @@ interface MasterListAttendanceDialogProps {
   dutyRoles: DutyRole[]
   onGenerate: (
     options: Pick<
-      MasterListAttendanceOptions,
+      AttendanceSheetOptions,
       | 'dates'
       | 'title'
       | 'groupByVoice'
@@ -61,11 +61,11 @@ interface MasterListAttendanceDialogProps {
       | 'docFormat'
       | 'pangulongName'
     >,
-    format: MasterListAttendanceExportFormat,
+    format: AttendanceExportFormat,
   ) => void
 }
 
-export function MasterListAttendanceDialog({
+export function AttendanceDialog({
   open,
   onOpenChange,
   choir,
@@ -74,7 +74,7 @@ export function MasterListAttendanceDialog({
   voices,
   dutyRoles,
   onGenerate,
-}: MasterListAttendanceDialogProps) {
+}: AttendanceDialogProps) {
   const isPnk = choir === 'pnk'
   const activeMembers = members.filter((member) => member.isActive)
   const activeTrainees = trainees.filter(
@@ -128,7 +128,7 @@ export function MasterListAttendanceDialog({
     setError('')
   }
 
-  const handleGenerate = (format: MasterListAttendanceExportFormat) => {
+  const handleGenerate = (format: AttendanceExportFormat) => {
     if (!title.trim()) {
       setError('Enter a title for the attendance sheet.')
       return

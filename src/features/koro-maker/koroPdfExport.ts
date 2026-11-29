@@ -10,7 +10,10 @@ import {
   koroDayLabel,
 } from '@/lib/koro'
 import { formatDateLongDate } from '@/lib/format'
-import { exportFileName } from '@/lib/exportNaming'
+import {
+  exportFileName,
+  koroExportDocumentName,
+} from '@/lib/exportNaming'
 
 function hexToRgb(hex: string): [number, number, number] {
   const normalized = hex.replace('#', '')
@@ -279,6 +282,7 @@ export async function exportKoroAsSuguanPdf(
   document.tables.forEach((table, index) => drawSheet(table, index === 0))
 
   if (output === 'preview') return pdf.output('blob')
-  const safeTitle = title.replace(/[<>:"/\\|?*]+/g, '').trim() || 'Suguan'
-  pdf.save(filename ?? exportFileName(`${safeTitle} - Suguan`, 'pdf'))
+  pdf.save(
+    filename ?? exportFileName(koroExportDocumentName(title, 'suguan'), 'pdf'),
+  )
 }

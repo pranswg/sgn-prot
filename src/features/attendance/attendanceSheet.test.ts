@@ -5,12 +5,12 @@ import type { VoicePosition } from '@/core/types/suguan'
 import { DEFAULT_DOC_FORMAT } from '@/lib/suguanUtils.ts'
 import {
   attendanceNameFontSize,
-  buildMasterListAttendanceRows,
-  buildMasterListAttendanceSheets,
+  buildAttendanceSheetRows,
+  buildAttendanceSheetSections,
   fitAttendanceRowHeights,
   formatAttendanceDateSummary,
-  paginateMasterListAttendanceRows,
-} from './masterListAttendance.ts'
+  paginateAttendanceSheetRows,
+} from './attendanceSheet.ts'
 
 const voices: VoicePosition[] = [
   { id: 'soprano', name: 'Soprano', shortName: 'S', gender: 'female' },
@@ -63,7 +63,7 @@ const members = [
 ]
 
 test('voice mode includes only selected configured voice sections and members', () => {
-  const rows = buildMasterListAttendanceRows(members, voices, ['soprano'])
+  const rows = buildAttendanceSheetRows(members, voices, ['soprano'])
   assert.deepEqual(
     rows.map((row) =>
       row.kind === 'section'
@@ -89,7 +89,7 @@ test('voice mode includes only selected configured voice sections and members', 
 })
 
 test('AWS full-roster mode separates women and men into distinct sheets', () => {
-  const rows = buildMasterListAttendanceRows(members, voices, null)
+  const rows = buildAttendanceSheetRows(members, voices, null)
   assert.deepEqual(
     rows.map((row) =>
       row.kind === 'section'
@@ -111,7 +111,7 @@ test('AWS full-roster mode separates women and men into distinct sheets', () => 
 })
 
 test('AWS full-roster mode places selected trainees with their gender', () => {
-  const rows = buildMasterListAttendanceRows(
+  const rows = buildAttendanceSheetRows(
     members,
     voices,
     null,
@@ -151,8 +151,8 @@ test('AWS full-roster mode places selected trainees with their gender', () => {
 })
 
 test('attendance pagination keeps forced gender sheets separate', () => {
-  const rows = buildMasterListAttendanceRows(members, voices, null)
-  const pages = paginateMasterListAttendanceRows(rows, 500, 500)
+  const rows = buildAttendanceSheetRows(members, voices, null)
+  const pages = paginateAttendanceSheetRows(rows, 500, 500)
 
   assert.equal(pages.length, 2)
   assert.deepEqual(
@@ -166,7 +166,7 @@ test('attendance pagination keeps forced gender sheets separate', () => {
 })
 
 test('PNK attendance groups members and selected trainees under Babae and Lalaki', () => {
-  const rows = buildMasterListAttendanceRows(
+  const rows = buildAttendanceSheetRows(
     [
       member('pnk-f', 'Ana', 'Zulu', 'female', 'soprano-2'),
       member('pnk-m', 'Ben', 'Bravo', 'male', 'soprano-2'),
@@ -211,7 +211,7 @@ test('inactive members are excluded from voice sections and the all-members list
     { ...member('m6', 'Inactive', 'Tenor', 'male', 'tenor'), isActive: false },
   ]
   for (const selectedVoices of [['soprano', 'tenor'], null] as const) {
-    const rows = buildMasterListAttendanceRows(roster, voices, selectedVoices)
+    const rows = buildAttendanceSheetRows(roster, voices, selectedVoices)
     const listedMemberIds = rows.flatMap((row) =>
       row.kind === 'member' ? [row.member.id] : [],
     )
@@ -227,7 +227,7 @@ test('trainee gender options create only the selected Nagsasanay sections', () =
     trainee('t3', 'Ben', 'Bravo', 'male'),
     trainee('t4', 'Inactive', 'Member', 'male', 'inactive'),
   ]
-  const rows = buildMasterListAttendanceRows(
+  const rows = buildAttendanceSheetRows(
     [],
     voices,
     [],
@@ -255,7 +255,7 @@ test('both trainee gender options keep male and female rosters separate', () => 
     trainee('t1', 'Mia', 'Zulu', 'female'),
     trainee('t2', 'Ben', 'Bravo', 'male'),
   ]
-  const rows = buildMasterListAttendanceRows(
+  const rows = buildAttendanceSheetRows(
     [],
     voices,
     [],
@@ -278,7 +278,7 @@ test('attendance names default to given-name-first and support surname-first for
     suffix: 'Jr.',
   }
   const traineeSinger = trainee('t1', 'Ben', 'Santos', 'male')
-  const firstNameFirst = buildMasterListAttendanceRows(
+  const firstNameFirst = buildAttendanceSheetRows(
     [singer],
     voices,
     null,
@@ -286,7 +286,7 @@ test('attendance names default to given-name-first and support surname-first for
     true,
     false,
   )
-  const lastNameFirst = buildMasterListAttendanceRows(
+  const lastNameFirst = buildAttendanceSheetRows(
     [singer],
     voices,
     null,
@@ -333,7 +333,7 @@ test('uses regular-page space and reserves signatory room only on the final page
       ),
     ),
   ]
-  const attendanceRows = buildMasterListAttendanceRows(
+  const attendanceRows = buildAttendanceSheetRows(
     roster,
     sopranoVoices,
     ['soprano', 'soprano-2'],
@@ -346,7 +346,7 @@ test('uses regular-page space and reserves signatory room only on the final page
       number: 37 + index,
     })),
   )
-  const pages = paginateMasterListAttendanceRows(
+  const pages = paginateAttendanceSheetRows(
     attendanceRows,
     649,
     586,
@@ -368,7 +368,7 @@ test('a shorter first page reserves room for the title block', () => {
     name: `Singer${index} Zeta`,
     number: index + 1,
   }))
-  const pages = paginateMasterListAttendanceRows(rows, 80, 80, 26, 22, {
+  const pages = paginateAttendanceSheetRows(rows, 80, 80, 26, 22, {
     height: 60,
     finalHeight: 60,
   })
@@ -386,7 +386,7 @@ test('a single-page sheet uses the first page final height', () => {
     name: `Singer${index} Zeta`,
     number: index + 1,
   }))
-  const pages = paginateMasterListAttendanceRows(rows, 500, 500, 26, 22, {
+  const pages = paginateAttendanceSheetRows(rows, 500, 500, 26, 22, {
     height: 70,
     finalHeight: 90,
   })
@@ -428,7 +428,7 @@ const describeRow = (row: {
       : row.kind
 
 test('separate choirs split AWS into Babae and Lalaki sheets', () => {
-  const sheets = buildMasterListAttendanceSheets(
+  const sheets = buildAttendanceSheetSections(
     members,
     voices,
     null,
@@ -459,7 +459,7 @@ test('separate choirs split AWS into Babae and Lalaki sheets', () => {
 })
 
 test('separate choirs keeps voice sections inside each gender sheet', () => {
-  const sheets = buildMasterListAttendanceSheets(
+  const sheets = buildAttendanceSheetSections(
     members,
     voices,
     ['soprano', 'tenor'],
@@ -481,11 +481,11 @@ test('separate choirs keeps voice sections inside each gender sheet', () => {
 })
 
 test('separation is off by default and never applies to PNK', () => {
-  const combined = buildMasterListAttendanceSheets(members, voices, ['soprano'])
+  const combined = buildAttendanceSheetSections(members, voices, ['soprano'])
   assert.equal(combined.length, 1)
   assert.equal(combined[0].label, '')
 
-  const pnkSeparated = buildMasterListAttendanceSheets(
+  const pnkSeparated = buildAttendanceSheetSections(
     members,
     voices,
     null,
@@ -535,7 +535,7 @@ test('attendance name sizes follow the Suguan font setting', () => {
 })
 
 test('fit-page compacts row heights without changing fonts, with a 0.8 floor', () => {
-  const rows = buildMasterListAttendanceRows(members, voices, ['soprano'])
+  const rows = buildAttendanceSheetRows(members, voices, ['soprano'])
 
   assert.deepEqual(
     fitAttendanceRowHeights(rows, 500, 26, 22, 'fit-page'),

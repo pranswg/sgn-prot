@@ -140,7 +140,7 @@ export function SettingsPage() {
   ) => {
     setMasterListPdfOpen(false)
     settingsStore.setLocaleName(name)
-    const fileName = exportFileName('Master List', 'pdf')
+    const fileName = exportFileName('All Choirs Master List', 'pdf')
     requestExport({
       filename: fileName,
       onConfirm: () => void runMasterListPdfExport(name, paperSize, fileName),

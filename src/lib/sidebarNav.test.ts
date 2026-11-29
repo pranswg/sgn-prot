@@ -29,6 +29,7 @@ import {
 const ALL_PAGES = [
   'dashboard',
   'master-list',
+  'attendance',
   'members-history',
   'trainees',
   'koro-maker',
@@ -38,6 +39,7 @@ const ALL_PAGES = [
   'suguan-history',
   'suguan-detail',
   'pnk-master-list',
+  'pnk-attendance',
   'pnk-trainees',
   'pnk-members-history',
   'settings',
@@ -83,6 +85,7 @@ test('resolvedNavGroups preserves group order and item order', () => {
       ['Dashboard', 'Koro Maker'],
       [
         'AWS Master List',
+        'AWS Attendance',
         'AWS Nagsasanay',
         'AWS Members History',
       ],
@@ -92,7 +95,12 @@ test('resolvedNavGroups preserves group order and item order', () => {
         'Organist Suguan',
         'AWS Suguan History',
       ],
-      ['PNK Master List', 'PNK Nagsasanay', 'PNK Members History'],
+      [
+        'PNK Master List',
+        'PNK Attendance',
+        'PNK Nagsasanay',
+        'PNK Members History',
+      ],
       ['Settings', 'Administration'],
     ],
   )

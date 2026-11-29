@@ -176,6 +176,7 @@ export function ExtraOccasionSingleMaker() {
     const filename = exportFileName(
       extraOccasionExportDocumentName(
         state.name || state.draft.schedules[0]?.scheduleLabel || '',
+        state.pagtupad.enabled ? state.pagtupad.date : '',
       ),
       kind,
     )
@@ -216,7 +217,14 @@ export function ExtraOccasionSingleMaker() {
     void (async () => {
       try {
         const blob = await buildOccasionPdfPreview(state, members, voices)
-        showPdfPreview(previewWindow, blob, 'Extra Occasion Suguan')
+        showPdfPreview(
+          previewWindow,
+          blob,
+          extraOccasionExportDocumentName(
+            state.name || state.draft.schedules[0]?.scheduleLabel || '',
+            state.pagtupad.enabled ? state.pagtupad.date : '',
+          ),
+        )
       } catch (error) {
         previewWindow.close()
         console.error(error)

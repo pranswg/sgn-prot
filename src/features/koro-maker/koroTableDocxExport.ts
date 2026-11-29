@@ -16,7 +16,10 @@ import {
 } from '@/lib/koroLayout'
 import type { KoroMergedSeat } from '@/lib/koroLayout'
 import { formatDateLongDate } from '@/lib/format'
-import { exportFileName } from '@/lib/exportNaming'
+import {
+  exportFileName,
+  koroExportDocumentName,
+} from '@/lib/exportNaming'
 
 export interface KoroTableDocxOptions {
   /** Congregation name printed above the occasion title, e.g. "Sta. Monica". */
@@ -72,10 +75,11 @@ export async function exportKoroTableDocx(
   options: KoroTableDocxOptions = {},
 ): Promise<void> {
   const blob = await createKoroTableDocxBlob(document, members, voices, options)
-  const safeTitle =
-    (document.title.trim() || 'Koro').replace(/[<>:"/\\|?*]+/g, '').trim() ||
-    'Koro'
-  downloadBlob(blob, filename ?? exportFileName(`${safeTitle} - Koro`, 'docx'))
+  downloadBlob(
+    blob,
+    filename ??
+      exportFileName(koroExportDocumentName(document.title, 'seating'), 'docx'),
+  )
 }
 
 export async function createKoroTableDocxBlob(

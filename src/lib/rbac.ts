@@ -131,12 +131,14 @@ export function canAccessPage(
   const pagePermission: Record<string, Permission> = {
     dashboard: 'view-dashboard',
     'master-list': 'view-master-list',
+    attendance: 'view-master-list',
     'members-history': 'view-master-list',
     trainees: 'manage-trainees',
     // PNK shares the AWS permissions on purpose: a separate PNK permission set
     // would need a Supabase migration, and the two pools are separated by data,
     // not by role.
     'pnk-master-list': 'view-master-list',
+    'pnk-attendance': 'view-master-list',
     'pnk-members-history': 'view-master-list',
     'pnk-trainees': 'manage-trainees',
     'organista-suguan-maker': 'create-suguan',

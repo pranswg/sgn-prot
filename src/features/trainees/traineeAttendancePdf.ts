@@ -1,8 +1,11 @@
 import bookAntiquaRegularUrl from '@/assets/fonts/BookAntiqua-Regular.ttf?url'
 import bookAntiquaBoldUrl from '@/assets/fonts/BookAntiqua-Bold.ttf?url'
 import segoeScriptUrl from '@/assets/fonts/SegoeScript.ttf?url'
-import type { Trainee } from '@/core/types/member'
-import { exportFileName } from '@/lib/exportNaming'
+import type { Choir, Trainee } from '@/core/types/member'
+import {
+  exportFileName,
+  traineeAttendanceExportDocumentName,
+} from '@/lib/exportNaming'
 import {
   formatDateKeyLongDate,
   isDateKey,
@@ -91,6 +94,7 @@ export async function exportTraineeAttendancePdf(options: {
   pangulongName: string
   paperSize: AttendancePaperSize
   orientation: AttendanceOrientation
+  choir: Choir
 }): Promise<void> {
   const {
     trainees,
@@ -101,6 +105,7 @@ export async function exportTraineeAttendancePdf(options: {
     pangulongName,
     paperSize,
     orientation,
+    choir,
   } = options
   if (!isDateKey(startDate) || !isDateKey(endDate) || startDate > endDate) {
     throw new Error('Choose a valid attendance date range.')
@@ -301,5 +306,7 @@ export async function exportTraineeAttendancePdf(options: {
     }
   }
 
-  doc.save(exportFileName('Nagsasanay Attendance Sheet', 'pdf'))
+  doc.save(
+    exportFileName(traineeAttendanceExportDocumentName(choir), 'pdf'),
+  )
 }

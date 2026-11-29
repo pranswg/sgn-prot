@@ -38,6 +38,7 @@ import {
   suggestPagtupadBlock,
 } from '@/lib/suguanDates'
 import {
+  coverageExportLabel,
   exportFileName,
   extraOccasionExportDocumentName,
   suguanExportGroupLabel,
@@ -737,11 +738,24 @@ export function suguanFileName(
       suguan.extraOccasion.name?.trim() ||
       suguan.schedules[0]?.scheduleLabel?.trim() ||
       ''
-    return exportFileName(extraOccasionExportDocumentName(occasionName), ext)
+    // `pagtupadDate` is the saved top-level date; a record written before it
+    // existed still carries the same date in its occasion config.
+    const pagtupadDate =
+      suguan.pagtupadDate ||
+      (suguan.extraOccasion.pagtupad.enabled
+        ? suguan.extraOccasion.pagtupad.date
+        : '')
+    return exportFileName(
+      extraOccasionExportDocumentName(occasionName, pagtupadDate),
+      ext,
+    )
   }
-  const base = `${suguanExportGroupLabel(suguan.group)} Choir Suguan`
+  const parts = [`${suguanExportGroupLabel(suguan.group)} Suguan`]
+  const coverage = coverageExportLabel(suguan.coverage?.template)
+  if (coverage) parts.push(coverage)
   const service = serviceTypeLabel(suguan)
-  return exportFileName(service ? `${base} - ${service}` : base, ext)
+  if (service) parts.push(service)
+  return exportFileName(parts.join(' - '), ext)
 }
 
 export type SuguanEventLabel = 'PAGSASANAY' | 'PAGTUPAD'

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import {
   Download,
-  FileDown,
   Plus,
   Search,
   SlidersHorizontal,
@@ -13,14 +12,8 @@ import {
   ShieldCheck,
   Venus,
   X,
-  CalendarPlus,
 } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/tabs'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -52,7 +45,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useMemberStore } from '@/store/memberStore'
 import { useSettingsStore } from '@/store/settingsStore'
-import { useAttendanceStore } from '@/store/attendanceStore'
 import { useNavStore } from '@/store/navStore'
 import { useSidebarStore } from '@/store/sidebarStore'
 import { formatPHTDateTime } from '@/lib/phDate'
@@ -107,21 +99,10 @@ import {
   type MobileFilterSection,
 } from './mobileFilters'
 import { MobileMemberFormDialog } from './MobileMemberFormDialog'
-import { AttendanceHistory } from './AttendanceHistory'
-import { AttendanceRecordView } from './AttendanceRecordView'
 import {
   MasterListPdfSetupDialog,
 } from './MasterListPdfSetupDialog'
-import {
-  MasterListAttendanceDialog,
-  type MasterListAttendanceExportFormat,
-} from './MasterListAttendanceDialog'
 import type { MasterListPaperSize } from './masterListPaperSizes'
-import {
-  exportMasterListAttendancePdf,
-  type MasterListAttendanceOptions,
-} from './masterListAttendancePdf'
-import { exportMasterListAttendanceWord } from './masterListAttendanceWord'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useExportPreview } from '@/hooks/useExportPreview'
 import {
@@ -251,7 +232,6 @@ export function MasterListPage({ choir = 'aws' }: { choir?: Choir }) {
   const [formOpen, setFormOpen] = useState(false)
   const [pdfSetupOpen, setPdfSetupOpen] = useState(false)
   const [wordSetupOpen, setWordSetupOpen] = useState(false)
-  const [attendanceSetupOpen, setAttendanceSetupOpen] = useState(false)
   const { exportPreview, requestExport } = useExportPreview()
   const [editingMember, setEditingMember] = useState<Member | null>(null)
   const [actionTarget, setActionTarget] = useState<Member | null>(null)
@@ -263,18 +243,6 @@ export function MasterListPage({ choir = 'aws' }: { choir?: Choir }) {
   // null closes the sheet; otherwise it names the one filter being edited.
   const [filterSheetSection, setFilterSheetSection] =
     useState<MobileFilterSection | null>(null)
-  const [attendanceTab, setAttendanceTab] = useState<
-    'members' | 'attendance'
-  >('members')
-  const [openSheetId, setOpenSheetId] = useState<string | null>(null)
-  const attendanceStore = useAttendanceStore()
-  const sheet = useMemo(
-    () => (openSheetId ? attendanceStore.getSheet(openSheetId) : undefined),
-    [openSheetId, attendanceStore],
-  )
-  useEffect(() => {
-    if (openSheetId && !sheet) setOpenSheetId(null)
-  }, [openSheetId, sheet])
 
   // References are built from this choir's persisted roster so M-001 codes
   // never shift for the remaining members when someone is transferred out. The
@@ -524,67 +492,6 @@ export function MasterListPage({ choir = 'aws' }: { choir?: Choir }) {
     }
   }
 
-  const handleAttendanceGenerate = (
-    options: Pick<
-      MasterListAttendanceOptions,
-      | 'dates'
-      | 'title'
-      | 'groupByVoice'
-      | 'selectedVoiceIds'
-      | 'includeNagsasanayMen'
-      | 'includeNagsasanayWomen'
-      | 'separateChoirs'
-      | 'lastNameFirst'
-      | 'docFormat'
-      | 'pangulongName'
-    >,
-    format: MasterListAttendanceExportFormat,
-  ) => {
-    const sheet = attendanceStore.createSheet({ ...options, choir })
-    if (!sheet) {
-      toast.error('Could not create the attendance sheet.')
-      return
-    }
-    setOpenSheetId(sheet.id)
-    setAttendanceSetupOpen(false)
-    const extension = format === 'pdf' ? 'pdf' : 'docx'
-    const fileName = exportFileName(options.title, extension)
-    requestExport({
-      filename: fileName,
-      confirmLabel: `Export ${format === 'pdf' ? 'PDF' : 'Word'}`,
-      onConfirm: () => {
-        void (async () => {
-          try {
-            const exportOptions: MasterListAttendanceOptions = {
-              ...options,
-              members: directoryMembers,
-              trainees,
-              voices,
-              filename: fileName,
-              choir,
-            }
-            if (format === 'pdf') {
-              await exportMasterListAttendancePdf(exportOptions)
-            } else {
-              await exportMasterListAttendanceWord(exportOptions)
-            }
-            attendanceStore.markExported(sheet.id)
-            toast.success(
-              `Attendance sheet exported as ${format === 'pdf' ? 'PDF' : 'Word'}.`,
-            )
-          } catch (error) {
-            console.error(error)
-            toast.error(
-              error instanceof Error
-                ? `Attendance sheet ${format === 'pdf' ? 'PDF' : 'Word'} export failed: ${error.message}`
-                : `Could not export the attendance sheet as ${format === 'pdf' ? 'PDF' : 'Word'}.`,
-            )
-          }
-        })()
-      },
-    })
-  }
-
   const directoryProps = {
     members: filteredMembers,
     voices,
@@ -620,20 +527,14 @@ export function MasterListPage({ choir = 'aws' }: { choir?: Choir }) {
                 Add Member
               </Button>
             )}
-            {canExportDocuments && attendanceTab === 'members' ? (
+            {canExportDocuments && (
               <ExportMenu
                 compact
                 onCsv={() => handleExport('csv')}
                 onExcel={() => handleExport('excel')}
                 onWord={() => setWordSetupOpen(true)}
                 onPdf={() => setPdfSetupOpen(true)}
-                onAttendance={() => setAttendanceSetupOpen(true)}
               />
-            ) : (
-              <Button onClick={() => setAttendanceSetupOpen(true)}>
-                <CalendarPlus className="size-4" />
-                New Attendance Sheet
-              </Button>
             )}
           </>
         }
@@ -652,58 +553,19 @@ export function MasterListPage({ choir = 'aws' }: { choir?: Choir }) {
                 Add Member
               </Button>
             )}
-            {canExportDocuments && attendanceTab === 'members' ? (
+            {canExportDocuments && (
               <ExportMenu
                 onCsv={() => handleExport('csv')}
                 onExcel={() => handleExport('excel')}
                 onWord={() => setWordSetupOpen(true)}
                 onPdf={() => setPdfSetupOpen(true)}
-                onAttendance={() => setAttendanceSetupOpen(true)}
               />
-            ) : (
-              <Button onClick={() => setAttendanceSetupOpen(true)}>
-                <CalendarPlus className="size-4" />
-                New Attendance Sheet
-              </Button>
             )}
           </>
         }
       />
 
-      <Tabs
-        value={attendanceTab}
-        onValueChange={(value) =>
-          setAttendanceTab(value as 'members' | 'attendance')
-        }
-      >
-        <TabsList>
-          <TabsTrigger value="members">Members</TabsTrigger>
-          <TabsTrigger value="attendance">Attendance</TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {attendanceTab === 'attendance' && openSheetId && sheet ? (
-        <AttendanceRecordView
-          sheet={sheet}
-          choir={choir}
-          members={members}
-          trainees={trainees}
-          voices={voices}
-          canEditMembers={canEditMembers}
-          onClose={() => setOpenSheetId(null)}
-        />
-      ) : attendanceTab === 'attendance' ? (
-        <AttendanceHistory
-          choir={choir}
-          members={members}
-          trainees={trainees}
-          canEditMembers={canEditMembers}
-          onOpen={(id) => setOpenSheetId(id)}
-          onCreate={() => setAttendanceSetupOpen(true)}
-        />
-      ) : (
-        <>
-          <StatCards stats={stats} selected={selectedStat} onSelect={selectStat} />
+      <StatCards stats={stats} selected={selectedStat} onSelect={selectStat} />
 
           {/* Search & filter toolbar. The direct filters live here (choir segment,
               voices, positions, sort); status is owned by the KPI strip above, so
@@ -1059,8 +921,6 @@ export function MasterListPage({ choir = 'aws' }: { choir?: Choir }) {
           </div>
         </div>
       </section>
-      </>
-      )}
       {/* Mobile filter dialog */}
       <MobileFilterDialog
         open={filterSheetSection !== null}
@@ -1155,19 +1015,6 @@ export function MasterListPage({ choir = 'aws' }: { choir?: Choir }) {
           onExport={handleWordExport}
         />
       )}
-      {attendanceSetupOpen && (
-        <MasterListAttendanceDialog
-          open={attendanceSetupOpen}
-          onOpenChange={setAttendanceSetupOpen}
-          choir={choir}
-          members={directoryMembers}
-          trainees={trainees}
-          voices={voices}
-          dutyRoles={dutyRoles}
-          onGenerate={handleAttendanceGenerate}
-        />
-      )}
-
       {lifecycleTarget && (
         <MemberLifecycleDialog
           open
@@ -1227,14 +1074,12 @@ function ExportMenu({
   onExcel,
   onWord,
   onPdf,
-  onAttendance,
 }: {
   compact?: boolean
   onCsv: () => void
   onExcel: () => void
   onWord: () => void
   onPdf: () => void
-  onAttendance: () => void
 }) {
   return (
     <DropdownMenu>
@@ -1264,11 +1109,6 @@ function ExportMenu({
         <DropdownMenuLabel>Full Master List</DropdownMenuLabel>
         <DropdownMenuItem onClick={onWord}>Word</DropdownMenuItem>
         <DropdownMenuItem onClick={onPdf}>PDF</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={onAttendance}>
-          <FileDown className="size-4" />
-          Attendance Sheet
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )

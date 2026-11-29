@@ -162,7 +162,17 @@ test('an Extra Occasion uses the reference heading and voice-section table styli
     '',
   )
   assert.ok(occasionLayout.titleRowH > choirLayout.titleRowH)
-  assert.match(suguanFileName(record, 'pdf'), / - Kasal Suguan\.pdf$/)
+  assert.match(
+    suguanFileName(record, 'pdf'),
+    /^Oct 12, 2026 Kasal Suguan - \d{8}_\d{2}-\d{2}[AP]M\.pdf$/,
+  )
+  assert.match(
+    suguanFileName(
+      { ...record, pagtupadDate: '2026-10-18' },
+      'pdf',
+    ),
+    /^Oct 18, 2026 Kasal Suguan - \d{8}_\d{2}-\d{2}[AP]M\.pdf$/,
+  )
   assert.deepEqual(
     occasionLayout.sections.map(({ label, headingType }) => [
       label,

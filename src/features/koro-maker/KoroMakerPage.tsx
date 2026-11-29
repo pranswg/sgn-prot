@@ -19,7 +19,10 @@ import { useMemberStore } from '@/store/memberStore'
 import { CHOIR_LABELS, CHOIRS, membersOf, traineesOf } from '@/lib/choirs'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useKoroStore } from '@/store/koroStore'
-import { exportFileName } from '@/lib/exportNaming'
+import {
+  exportFileName,
+  koroExportDocumentName,
+} from '@/lib/exportNaming'
 import {
   KORO_DEFAULT_ROW_COLUMNS,
   addKoroRow,
@@ -454,13 +457,13 @@ export function KoroMakerPage() {
   }
 
   const handleExport = (kind: 'table' | 'table-word' | 'suguan') => {
-    const title = document.title.trim() || 'Koro'
     const fileName =
-      kind === 'table'
-        ? exportFileName(`${title} - Koro`, 'pdf')
-        : kind === 'table-word'
-          ? exportFileName(`${title} - Koro`, 'docx')
-          : exportFileName(`${title} - Suguan`, 'pdf')
+      kind === 'suguan'
+        ? exportFileName(koroExportDocumentName(document.title, 'suguan'), 'pdf')
+        : exportFileName(
+            koroExportDocumentName(document.title, 'seating'),
+            kind === 'table' ? 'pdf' : 'docx',
+          )
     requestExport({
       filename: fileName,
       onConfirm: () => void runExport(kind, fileName),

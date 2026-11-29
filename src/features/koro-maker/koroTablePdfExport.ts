@@ -11,7 +11,10 @@ import {
 } from '@/lib/koroLayout'
 import type { KoroMergedSeat } from '@/lib/koroLayout'
 import { formatDateLongDate } from '@/lib/format'
-import { exportFileName } from '@/lib/exportNaming'
+import {
+  exportFileName,
+  koroExportDocumentName,
+} from '@/lib/exportNaming'
 
 function hexToRgb(hex: string): [number, number, number] {
   const normalized = hex.replace('#', '')
@@ -379,8 +382,8 @@ export async function exportKoroTablePdf(
   drawLegend()
 
   if (options.output === 'preview') return pdf.output('blob')
-  const safeTitle =
-    (document.title.trim() || 'Koro').replace(/[<>:"/\\|?*]+/g, '').trim() ||
-    'Koro'
-  pdf.save(filename ?? exportFileName(`${safeTitle} - Koro`, 'pdf'))
+  pdf.save(
+    filename ??
+      exportFileName(koroExportDocumentName(document.title, 'seating'), 'pdf'),
+  )
 }

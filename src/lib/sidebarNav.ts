@@ -9,6 +9,7 @@
 
 import {
   ArchiveRestore,
+  CalendarCheck,
   CalendarPlus,
   CalendarRange,
   GraduationCap,
@@ -78,6 +79,7 @@ export const SIDEBAR_METRICS = {
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', page: 'dashboard', icon: LayoutDashboard },
   { label: 'AWS Master List', page: 'master-list', icon: Users },
+  { label: 'AWS Attendance', page: 'attendance', icon: CalendarCheck },
   { label: 'AWS Nagsasanay', page: 'trainees', icon: GraduationCap },
   {
     label: 'AWS Members History',
@@ -98,6 +100,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   { label: 'AWS Suguan History', page: 'suguan-history', icon: History },
   { label: 'PNK Master List', page: 'pnk-master-list', icon: Users },
+  { label: 'PNK Attendance', page: 'pnk-attendance', icon: CalendarCheck },
   { label: 'PNK Nagsasanay', page: 'pnk-trainees', icon: GraduationCap },
   {
     label: 'PNK Members History',
@@ -112,7 +115,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   { label: 'Overview', pages: ['dashboard', 'koro-maker'] },
   {
     label: 'AWS Choir',
-    pages: ['master-list', 'trainees', 'members-history'],
+    pages: ['master-list', 'attendance', 'trainees', 'members-history'],
   },
   {
     label: 'AWS Suguan',
@@ -125,7 +128,12 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   },
   {
     label: 'PNK Choir',
-    pages: ['pnk-master-list', 'pnk-trainees', 'pnk-members-history'],
+    pages: [
+      'pnk-master-list',
+      'pnk-attendance',
+      'pnk-trainees',
+      'pnk-members-history',
+    ],
   },
   { label: 'System', pages: ['settings', 'administration'] },
 ]

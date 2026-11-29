@@ -11,13 +11,13 @@ import {
 } from '@/lib/suguanUtils'
 import {
   attendanceNameFontSize,
-  buildMasterListAttendanceSheets,
+  buildAttendanceSheetSections,
   fitAttendanceRowHeights,
   formatAttendanceDateSummary,
-  paginateMasterListAttendanceRows,
-} from './masterListAttendance'
+  paginateAttendanceSheetRows,
+} from './attendanceSheet'
 
-export interface MasterListAttendanceOptions {
+export interface AttendanceSheetOptions {
   members: Member[]
   trainees: Trainee[]
   voices: VoicePosition[]
@@ -55,8 +55,8 @@ const mmToPt = (mm: number) => (mm * 72) / 25.4
  * choir label, then the table. Header rows stay at Normal size; only member
  * names follow the selected font size.
  */
-export async function exportMasterListAttendancePdf(
-  options: MasterListAttendanceOptions,
+export async function exportAttendancePdf(
+  options: AttendanceSheetOptions,
 ): Promise<void> {
   const {
     members,
@@ -104,7 +104,7 @@ export async function exportMasterListAttendancePdf(
   doc.addFileToVFS('BookAntiqua-Bold.ttf', bold)
   doc.addFont('BookAntiqua-Bold.ttf', 'BookAntiqua', 'bold')
 
-  const sheets = buildMasterListAttendanceSheets(
+  const sheets = buildAttendanceSheetSections(
     members,
     voices,
     groupByVoice ? selectedVoiceIds : null,
@@ -169,7 +169,7 @@ export async function exportMasterListAttendancePdf(
     )
     const memberRowHeight = fit.memberRowHeight + nameSpacing
     const sectionRowHeight = fit.sectionRowHeight
-    const rowPages = paginateMasterListAttendanceRows(
+    const rowPages = paginateAttendanceSheetRows(
       sheet.rows,
       regularPageHeight,
       finalPageHeight,

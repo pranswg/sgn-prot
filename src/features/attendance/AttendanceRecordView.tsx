@@ -1,4 +1,12 @@
-import { Fragment, useMemo, useState } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   ArrowLeft,
   Check,
@@ -10,6 +18,7 @@ import {
   Search,
   UserMinus,
   Users,
+  type LucideIcon,
 } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
 import { MobileDirectoryHeader } from '@/components/MobileDirectoryHeader'
@@ -45,10 +54,10 @@ import type { AttendanceSheet } from '@/store/attendanceStore'
 import type { StoredVoice } from '@/store/settingsStore'
 import { CHOIR_LABELS, membersOf, traineesOf } from '@/lib/choirs'
 import { useExportPreview } from '@/hooks/useExportPreview'
-import { exportMasterListAttendancePdf } from './masterListAttendancePdf'
-import { exportMasterListAttendanceWord } from './masterListAttendanceWord'
-import type { MasterListAttendanceOptions } from './masterListAttendancePdf'
-import { exportFileName } from '@/lib/exportNaming'
+import { exportAttendancePdf } from './attendancePdf'
+import { exportAttendanceWord } from './attendanceWord'
+import type { AttendanceSheetOptions } from './attendancePdf'
+import { attendanceExportDocumentName } from '@/lib/exportNaming'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import {
@@ -76,6 +85,13 @@ const AVATAR_TONES = [
   'bg-violet-100 text-violet-700',
   'bg-rose-100 text-rose-700',
 ]
+
+/**
+ * How long the marks rest before they are written. A burst (a whole voice, or
+ * "Mark all") collapses into one write; the manual Save button stays as an
+ * immediate flush.
+ */
+const AUTO_SAVE_DELAY_MS = 600
 
 function dayLabel(date: DateKey): string {
   return `${monthShortKey(date)} ${dayOfMonthKey(date)}`
@@ -136,6 +152,119 @@ function MarkButton({
         <span className="h-0.5 w-2 rounded-full bg-current" />
       ) : null}
     </button>
+  )
+}
+
+/** The one search field both layouts use; only its wrapper width differs. */
+function AttendanceSearch({
+  value,
+  onChange,
+  className,
+}: {
+  value: string
+  onChange: (value: string) => void
+  className?: string
+}) {
+  return (
+    <div className={cn('relative min-w-0 flex-1', className)}>
+      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="Find a member…"
+        aria-label="Find a member"
+        className="h-9 pl-8 text-sm"
+      />
+    </div>
+  )
+}
+
+/** "Absent" on phones, "Only absent" in the table toolbar — same control. */
+function AbsentToggle({
+  active,
+  label,
+  onToggle,
+}: {
+  active: boolean
+  label: string
+  onToggle: () => void
+}) {
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      aria-pressed={active}
+      onClick={onToggle}
+      className={cn(active && 'border-amber-300 bg-amber-50 text-amber-800')}
+    >
+      {label}
+    </Button>
+  )
+}
+
+function MemberAvatar({
+  member,
+  index,
+  size = 'md',
+}: {
+  member: Member
+  index: number
+  size?: 'md' | 'xs'
+}) {
+  return (
+    <span
+      className={cn(
+        'grid shrink-0 place-items-center rounded-full font-bold',
+        size === 'xs' ? 'size-5 text-[9px]' : 'size-7 text-[10px]',
+        AVATAR_TONES[index % AVATAR_TONES.length] ?? '',
+      )}
+    >
+      {initialsOf(member)}
+    </span>
+  )
+}
+
+/** One of the desktop summary cards: icon, figure, and its caption. */
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  unit,
+  hint,
+  valueSize = 'lg',
+}: {
+  icon: LucideIcon
+  label: string
+  value: ReactNode
+  unit?: string
+  hint: string
+  valueSize?: 'lg' | 'sm'
+}) {
+  return (
+    <div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-card p-3">
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+        <Icon className="size-4" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
+        <p
+          className={cn(
+            'font-semibold leading-tight',
+            valueSize === 'lg' ? 'text-lg tabular-nums' : 'truncate text-sm',
+          )}
+        >
+          {value}
+          {unit ? (
+            <span className="text-xs font-medium text-muted-foreground">
+              {' '}
+              {unit}
+            </span>
+          ) : null}
+        </p>
+        <p className="truncate text-[11px] text-muted-foreground">{hint}</p>
+      </div>
+    </div>
   )
 }
 
@@ -200,6 +329,71 @@ export function AttendanceRecordView({
     [draft, sheet.present],
   )
   const dirty = changes > 0
+
+  // Refs mirror the latest draft so the debounce, the unmount flush, and an
+  // export can read it without re-subscribing to every render.
+  const draftRef = useRef(draft)
+  const dirtyRef = useRef(dirty)
+  const inFlightRef = useRef<Promise<boolean> | null>(null)
+
+  const persistDraft = useCallback(
+    async (payload: Record<string, string[]>) => {
+      // A second write of a payload already on its way would only race itself.
+      if (inFlightRef.current) await inFlightRef.current
+      setSaving(true)
+      // This payload is now the one in flight, so an unmount must not send it
+      // a second time.
+      dirtyRef.current = false
+      const write = attendanceStore.updatePresent(sheet.id, payload)
+      inFlightRef.current = write
+      const accepted = await write
+      if (inFlightRef.current === write) inFlightRef.current = null
+      setSaving(false)
+      if (!accepted) setSaveFailed(true)
+      return accepted
+    },
+    [attendanceStore, sheet.id],
+  )
+
+  /**
+   * Push the draft now. Used by the manual Save button and by every point where
+   * the workspace is about to disappear (back, export), because the debounce
+   * timer dies with the component.
+   */
+  const flushDraft = useCallback(async () => {
+    if (!canEditMembers) return true
+    if (inFlightRef.current) await inFlightRef.current
+    if (!dirtyRef.current) return true
+    setSaveFailed(false)
+    return persistDraft(draftRef.current)
+  }, [canEditMembers, persistDraft])
+
+  // Auto-save after the marks settle. The refs are refreshed here so the timer
+  // and the unmount flush always read the latest draft. A failed draft is
+  // latched (`saveFailed`) so this effect does not retry-loop against the same
+  // rejected payload; the next edit or the manual Save clears the latch.
+  useEffect(() => {
+    draftRef.current = draft
+    dirtyRef.current = dirty
+    if (!canEditMembers || !dirty || saveFailed || saving) return
+    const timer = window.setTimeout(() => {
+      void persistDraft(draftRef.current)
+    }, AUTO_SAVE_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [canEditMembers, dirty, saveFailed, saving, draft, persistDraft])
+
+  // Leaving the workspace (back, sheet switch, navigation) must not drop the
+  // marks the debounce was still holding.
+  useEffect(() => {
+    return () => {
+      void (async () => {
+        if (inFlightRef.current) await inFlightRef.current
+        if (dirtyRef.current) {
+          await attendanceStore.updatePresent(sheet.id, draftRef.current)
+        }
+      })()
+    }
+  }, [attendanceStore, sheet.id])
 
   const sections = useMemo(
     () =>
@@ -292,37 +486,41 @@ export function AttendanceRecordView({
 
   const handleSave = async () => {
     if (!canEditMembers || !dirty || saving) return
-    setSaving(true)
-    setSaveFailed(false)
-    const accepted = await attendanceStore.updatePresent(sheet.id, draft)
-    setSaving(false)
-    setSaveFailed(!accepted)
+    await flushDraft()
+  }
+
+  const handleClose = () => {
+    void flushDraft()
+    onClose()
   }
 
   const handleExport = (format: 'pdf' | 'word') => {
-    const extension = format === 'pdf' ? 'pdf' : 'docx'
-    const fileName = exportFileName(sheet.title, extension)
+    const fileName = attendanceExportDocumentName(sheet.title, sheet.choir)
     requestExport({
       filename: fileName,
       confirmLabel: `Export ${format === 'pdf' ? 'PDF' : 'Word'}`,
       onConfirm: () => {
         void (async () => {
           try {
-            const options: MasterListAttendanceOptions = {
-              ...sheet,
+            // The sheet prints the saved session, so let the debounce land
+            // first and print the latest stored copy.
+            await flushDraft()
+            const latest = attendanceStore.getSheet(sheet.id) ?? sheet
+            const options: AttendanceSheetOptions = {
+              ...latest,
               members: roster,
               trainees: traineesOf(trainees, choir).filter(
                 (trainee) => trainee.status === 'active',
               ),
               voices,
-              selectedVoiceIds: sheet.voiceIds,
+              selectedVoiceIds: latest.voiceIds,
               filename: fileName,
               choir,
             }
             if (format === 'pdf') {
-              await exportMasterListAttendancePdf(options)
+              await exportAttendancePdf(options)
             } else {
-              await exportMasterListAttendanceWord(options)
+              await exportAttendanceWord(options)
             }
             attendanceStore.markExported(sheet.id)
             toast.success(
@@ -342,6 +540,7 @@ export function AttendanceRecordView({
   }
 
   const today = todayPHT()
+  const focusIsFuture = compareDateKeys(focusDate, today) > 0
   const focusCount = progress.dateCounts[focusDate] ?? 0
   const focusPercent = percentOf(focusCount, roster.length)
   const unmarkedDateCount = sheet.dates.filter(
@@ -412,7 +611,7 @@ export function AttendanceRecordView({
   )
 
   const backButton = (
-    <Button variant="ghost" size="sm" className="w-fit" onClick={onClose}>
+    <Button variant="ghost" size="sm" className="w-fit" onClick={handleClose}>
       <ArrowLeft className="size-4" /> Attendance
     </Button>
   )
@@ -503,28 +702,12 @@ export function AttendanceRecordView({
 
         <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
           <div className="flex items-center gap-2 border-b border-border/70 p-2.5">
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Find a member…"
-                aria-label="Find a member"
-                className="h-9 pl-8 text-sm"
-              />
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-pressed={onlyAbsent}
-              onClick={() => setOnlyAbsent((value) => !value)}
-              className={cn(
-                onlyAbsent && 'border-amber-300 bg-amber-50 text-amber-800',
-              )}
-            >
-              Absent
-            </Button>
+            <AttendanceSearch value={query} onChange={setQuery} />
+            <AbsentToggle
+              active={onlyAbsent}
+              label="Absent"
+              onToggle={() => setOnlyAbsent((value) => !value)}
+            />
           </div>
 
           {visibleSections.length === 0 ? (
@@ -547,26 +730,18 @@ export function AttendanceRecordView({
                   {section.visible.map((member, index) => {
                     const key = attendancePersonKey(member.id)
                     const present = isPresent(key, focusDate)
-                    const future = compareDateKeys(focusDate, today) > 0
                     return (
                       <div
                         key={member.id}
                         className="flex items-center gap-2.5 border-b border-border/60 px-3 py-2 last:border-b-0"
                       >
-                        <span
-                          className={cn(
-                            'grid size-7 shrink-0 place-items-center rounded-full text-[10px] font-bold',
-                            AVATAR_TONES[index % AVATAR_TONES.length] ?? '',
-                          )}
-                        >
-                          {initialsOf(member)}
-                        </span>
+                        <MemberAvatar member={member} index={index} />
                         <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">
                           {formatAttendanceName(member, sheet.lastNameFirst)}
                         </span>
                         <MarkButton
                           present={present}
-                          future={future}
+                          future={focusIsFuture}
                           disabled={!canEditMembers}
                           label={`${formatAttendanceName(member, sheet.lastNameFirst)} on ${shortDate(focusDate)}`}
                           onToggle={() => toggle(key, focusDate, !present)}
@@ -656,91 +831,48 @@ export function AttendanceRecordView({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-card p-3">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
-            <Users className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-muted-foreground">
-              Present · {formatWeekday(focusDate).slice(0, 3)}
-            </p>
-            <p className="text-lg font-semibold leading-tight tabular-nums">
-              {focusCount}{' '}
-              <span className="text-xs font-medium text-muted-foreground">
-                of {roster.length}
-              </span>
-            </p>
-            <p className="truncate text-[11px] text-muted-foreground">
-              {formatDateKey(focusDate)}
-            </p>
-          </div>
-        </div>
+        <StatCard
+          icon={Users}
+          label={`Present · ${formatWeekday(focusDate).slice(0, 3)}`}
+          value={focusCount}
+          unit={`of ${roster.length}`}
+          hint={formatDateKey(focusDate)}
+        />
 
-        <div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-card p-3">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
-            <UserMinus className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-muted-foreground">
-              Absent · {formatWeekday(focusDate).slice(0, 3)}
-            </p>
-            <p className="text-lg font-semibold leading-tight tabular-nums">
-              {absentMembers.length}
-            </p>
-            <p className="truncate text-[11px] text-muted-foreground">
-              of {roster.length} members
-            </p>
-          </div>
-        </div>
+        <StatCard
+          icon={UserMinus}
+          label={`Absent · ${formatWeekday(focusDate).slice(0, 3)}`}
+          value={absentMembers.length}
+          hint={`of ${roster.length} members`}
+        />
 
-        <div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-card p-3">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
-            <Clock3 className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-muted-foreground">
-              Last saved
-            </p>
-            <p className="truncate text-sm font-semibold leading-tight">
-              {formatPHTDateTime(new Date(sheet.updatedAt), {
-                month: 'short',
-                day: 'numeric',
-                hour: 'numeric',
-                minute: '2-digit',
-              })}
-            </p>
-            <p className="truncate text-[11px] text-muted-foreground">
-              {sheet.createdBy ? `by ${sheet.createdBy}` : 'No author recorded'}
-            </p>
-          </div>
-        </div>
+        <StatCard
+          icon={Clock3}
+          label="Last saved"
+          value={formatPHTDateTime(new Date(sheet.updatedAt), {
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+          })}
+          hint={sheet.createdBy ? `by ${sheet.createdBy}` : 'No author recorded'}
+          valueSize="sm"
+        />
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="overflow-hidden rounded-xl border border-border/70 bg-card shadow-[0_2px_8px_rgba(15,23,42,0.05)]">
           <div className="flex flex-wrap items-center gap-2 border-b border-border/70 p-3">
-            <div className="relative min-w-0 flex-1 sm:max-w-56">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Find a member…"
-                aria-label="Find a member"
-                className="h-9 pl-8 text-sm"
-              />
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-pressed={onlyAbsent}
-              onClick={() => setOnlyAbsent((value) => !value)}
-              className={cn(
-                onlyAbsent && 'border-amber-300 bg-amber-50 text-amber-800',
-              )}
-            >
-              Only absent
-            </Button>
+            <AttendanceSearch
+              value={query}
+              onChange={setQuery}
+              className="sm:max-w-56"
+            />
+            <AbsentToggle
+              active={onlyAbsent}
+              label="Only absent"
+              onToggle={() => setOnlyAbsent((value) => !value)}
+            />
             {sections.length > 1 && (
               <Select value={voiceFilter} onValueChange={setVoiceFilter}>
                 <SelectTrigger
@@ -875,15 +1007,7 @@ export function AttendanceRecordView({
                               </td>
                               <td className="border-b border-border/60 px-3 py-1.5 align-middle">
                                 <div className="flex items-center gap-2.5">
-                                  <span
-                                    className={cn(
-                                      'grid size-7 shrink-0 place-items-center rounded-full text-[10px] font-bold',
-                                      AVATAR_TONES[index % AVATAR_TONES.length] ??
-                                        '',
-                                    )}
-                                  >
-                                    {initialsOf(member)}
-                                  </span>
+                                  <MemberAvatar member={member} index={index} />
                                   <span className="min-w-0">
                                     <span className="block truncate text-[13px] font-semibold leading-tight">
                                       {name}
@@ -1068,14 +1192,7 @@ export function AttendanceRecordView({
                       key={member.id}
                       className="flex items-center gap-2 text-xs"
                     >
-                      <span
-                        className={cn(
-                          'grid size-5 shrink-0 place-items-center rounded-full text-[9px] font-bold',
-                          AVATAR_TONES[index % AVATAR_TONES.length] ?? '',
-                        )}
-                      >
-                        {initialsOf(member)}
-                      </span>
+                      <MemberAvatar member={member} index={index} size="xs" />
                       <span className="min-w-0 truncate">
                         {formatAttendanceName(member, sheet.lastNameFirst)}
                       </span>

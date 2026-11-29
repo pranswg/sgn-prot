@@ -45,10 +45,10 @@ import {
 import type { Choir, Member, Trainee } from '@/core/types/member'
 import { CHOIR_LABELS, membersOf, traineesOf } from '@/lib/choirs'
 import { useExportPreview } from '@/hooks/useExportPreview'
-import { exportMasterListAttendancePdf } from './masterListAttendancePdf'
-import { exportMasterListAttendanceWord } from './masterListAttendanceWord'
-import type { MasterListAttendanceOptions } from './masterListAttendancePdf'
-import { exportFileName } from '@/lib/exportNaming'
+import { exportAttendancePdf } from './attendancePdf'
+import { exportAttendanceWord } from './attendanceWord'
+import type { AttendanceSheetOptions } from './attendancePdf'
+import { attendanceExportDocumentName } from '@/lib/exportNaming'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import {
@@ -285,15 +285,14 @@ export function AttendanceHistory({
     sheet: AttendanceSheet,
     format: 'pdf' | 'word',
   ) => {
-    const extension = format === 'pdf' ? 'pdf' : 'docx'
-    const fileName = exportFileName(sheet.title, extension)
+    const fileName = attendanceExportDocumentName(sheet.title, choir)
     requestExport({
       filename: fileName,
       confirmLabel: `Export ${format === 'pdf' ? 'PDF' : 'Word'}`,
       onConfirm: () => {
         void (async () => {
           try {
-            const options: MasterListAttendanceOptions = {
+            const options: AttendanceSheetOptions = {
               ...sheet,
               members: roster,
               trainees: activeTrainees,
@@ -303,9 +302,9 @@ export function AttendanceHistory({
               choir,
             }
             if (format === 'pdf') {
-              await exportMasterListAttendancePdf(options)
+              await exportAttendancePdf(options)
             } else {
-              await exportMasterListAttendanceWord(options)
+              await exportAttendanceWord(options)
             }
             useAttendanceStore.getState().markExported(sheet.id)
             toast.success(

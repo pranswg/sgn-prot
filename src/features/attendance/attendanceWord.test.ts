@@ -4,7 +4,7 @@ import { inflateRawSync } from 'node:zlib'
 import type { Member, Trainee } from '@/core/types/member'
 import type { VoicePosition } from '@/core/types/suguan'
 import { DEFAULT_DOC_FORMAT } from '@/lib/suguanUtils'
-import { createMasterListAttendanceWordBlob } from './masterListAttendanceWord.ts'
+import { createAttendanceWordBlob } from './attendanceWord.ts'
 
 const member: Member = {
   id: 'member-1',
@@ -76,7 +76,7 @@ async function attendanceDocumentXml(blob: Blob): Promise<string> {
 }
 
 test('creates a Word attendance sheet with the configured page and signatory', async () => {
-  const blob = await createMasterListAttendanceWordBlob({
+  const blob = await createAttendanceWordBlob({
     members: [member],
     trainees: [],
     voices,
@@ -106,7 +106,7 @@ test('creates a Word attendance sheet with the configured page and signatory', a
 })
 
 test('creates a PNK Word attendance sheet without requiring a signatory', async () => {
-  const blob = await createMasterListAttendanceWordBlob({
+  const blob = await createAttendanceWordBlob({
     members: [member],
     trainees: [],
     voices,
@@ -131,7 +131,7 @@ test('creates a PNK Word attendance sheet without requiring a signatory', async 
 })
 
 test('separates Babae and Lalaki sheets with their Nagsasanay groups', async () => {
-  const blob = await createMasterListAttendanceWordBlob({
+  const blob = await createAttendanceWordBlob({
     members: [member, tenor],
     trainees: [
       trainee('t-f', 'Faye', 'female'),
@@ -181,7 +181,7 @@ test('separates Babae and Lalaki sheets with their Nagsasanay groups', async () 
 })
 
 test('a combined sheet prints no choir label under the dates', async () => {
-  const blob = await createMasterListAttendanceWordBlob({
+  const blob = await createAttendanceWordBlob({
     members: [member, tenor],
     trainees: [],
     voices,
@@ -210,7 +210,7 @@ test('prints the sheet title once and keeps the landscape page size correct', as
     id: `member-${index}`,
     firstName: `Singer${index}`,
   }))
-  const blob = await createMasterListAttendanceWordBlob({
+  const blob = await createAttendanceWordBlob({
     members: roster,
     trainees: [],
     voices,

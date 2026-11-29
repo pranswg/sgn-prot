@@ -412,10 +412,13 @@ counts, pickers and the Members History archive all read one pool at a time.
   restore, import and permissions stay one path. Store version 8 migrates
   existing rows to `aws`.
 - **Pages take a `choir` prop**, not a fork: `MasterListPage`,
-  `TraineePage`, and `MembersHistoryPage` are mounted twice by
-  `src/app/Layout.tsx`. `Page` gained `pnk-master-list`, `pnk-trainees`,
-  `pnk-members-history`; `CHOIR_PAGES` in `src/lib/sidebarNav.ts` maps each
-  feature to its per-choir page, so use it instead of a literal page id.
+  `AttendancePage`, `TraineePage`, and `MembersHistoryPage` are mounted twice by
+  `src/app/Layout.tsx`. `Page` gained `pnk-master-list`, `pnk-attendance`,
+  `pnk-trainees`, `pnk-members-history`; `CHOIR_PAGES` in `src/lib/sidebarNav.ts`
+  maps the three list features to their per-choir page, so use it instead of a
+  literal page id. Attendance is the exception in `CHOIR_PAGES`: its two pages
+  are reached from the sidebar groups, not from a KPI card, so it has no entry
+  there yet.
 - **Each list numbers from M-001.** `buildMemberReferences` is positional, so
   each page hands it its own choir's roster; PNK starts at M-001 rather than
   continuing AWS's sequence.
@@ -700,7 +703,8 @@ past the fields to reach the members or the export buttons.
 into "Occasion name" and falls back to `Extra Occasion Suguan` when that field is
 blank — the record is stored under the generic name, so without this a record the
 user called "Wedding" would read back as the generic one. The Service filter's
-"Extra Occasion Suguan" option and the export filenames stay generic on purpose.
+"Extra Occasion Suguan" option stays generic on purpose; export filenames lead
+with the occasion's Pagtupad date and its name (see "Export file naming").
 
 **A fold is one card, not a row plus a box.** `DisclosureSection`
 (`src/components/DisclosureSection.tsx`) draws the border around the trigger row
@@ -904,7 +908,7 @@ Rules if you touch it:
 
 ## Feature map
 
-Eleven features under `src/features/`. Only the imports below cross feature
+Twelve features under `src/features/`. Only the imports below cross feature
 boundaries, so a change in one feature rarely reaches another.
 
 - **auth** — `AuthPage.tsx`, the pre-shell sign-in screen, plus
@@ -912,19 +916,10 @@ boundaries, so a change in one feature rarely reaches another.
   `Layout`; see the sign-in section above.
 - **dashboard** — `DashboardPage.tsx`, read-only summaries.
 - **master-list** — members and trainees. The largest feature. Directory table
-  and mobile cards, roster import, CSV/Excel export, and a configurable
-  attendance-sheet PDF with custom dates, title, and voice-position grouping.
-  The attendance dialog reuses the Suguan `DocumentSetupStep` (paper, orientation,
-  margins, scaling, font size, table spacing) and hands the format to the
-  renderers as `MasterListAttendanceOptions.docFormat`; the PDF and Word renderers mirror each
-  other's geometry through `buildMasterListAttendanceSheets`,
-  `attendanceNameFontSize` and `fitAttendanceRowHeights` (`masterListAttendance.ts`),
-  so change one renderer only alongside the other. Attendance's Normal name size
-  is 9 pt (not the Suguan preset's 11 pt), dates and "Lagda" share one tight
-  36 pt header row, and the separated Babae / Lalaki sheets are an
-  AWS-only checkbox that is off by default — PNK stays one Babae/Lalaki sheet.
+  and mobile cards, roster import, and CSV/Excel/Word/PDF export.
   `MasterListPage.tsx` owns the filters; child components receive
-  `members`, `references`, and `sort` as props.
+  `members`, `references`, and `sort` as props. Attendance is no longer a tab
+  here; it is its own page (see **attendance** below).
   The **PDF and Word Master List** open on a title page, then a table of
   contents, then the roster. The inactive quick-reference tables come from
   `inactiveMasterListPdfSections` (`masterListPdfData.ts`): Inactive Women and
@@ -936,6 +931,30 @@ boundaries, so a change in one feature rarely reaches another.
   `updateFields`, the same mechanism as the Page X of Y footer. Spreadsheet
   export stays on `groupMasterListPdfSections` alone, so CSV/XLSX never
   duplicates the inactive rows.
+- **attendance** — one choir's attendance library and marking workspace.
+  `AttendancePage({ choir })` is mounted twice, exactly like `MasterListPage`:
+  the `attendance` (AWS) and `pnk-attendance` (PNK) pages, listed inside their
+  choir groups in the sidebar and gated on `view-master-list`. The page reads
+  only its own choir's roster, lists only that choir's sheets, and stamps every
+  new sheet with that choir. Opening a sheet swaps the library for
+  `AttendanceRecordView`; the back button, unmount, a sheet switch, and an
+  export all flush pending marks first. Marking auto-saves 600 ms after the
+  last tick (`AUTO_SAVE_DELAY_MS`), so a burst collapses into one
+  `attendanceStore.updatePresent` write; the manual Save buttons stay as an
+  immediate flush. A failed write rolls back through `writeThrough`, toasts,
+  and latches the draft (`saveFailed`) so auto-save does not retry-loop against
+  the same rejected payload — the next edit or a manual Save clears the latch.
+  Creating and marking need `edit-members`; opening and exporting also accept
+  `export-documents` (the `attendance_sheets` RLS insert policy). The
+  create-sheet dialog (`AttendanceDialog`) reuses the Suguan
+  `DocumentSetupStep` (paper, orientation, margins, scaling, font size, table
+  spacing) and hands the format to the renderers
+  (`attendancePdf.ts` / `attendanceWord.ts`) as `AttendanceSheetOptions.docFormat`;
+  the free geometry helpers live in `attendanceSheet.ts`, so change one
+  renderer only alongside the other. Attendance's Normal name size is 9 pt (not
+  the Suguan preset's 11 pt), dates and "Lagda" share one tight 36 pt header
+  row, and the separated Babae / Lalaki sheets are an AWS-only checkbox that is
+  off by default — PNK stays one Babae/Lalaki sheet.
 - **members-history** — the per-choir archive: compact rows, the membership
   timeline dialog, and the shared transfer/restore dialogs.
 - **suguan-builder** — the multi-step Suguan sheet. Steps are defined in
@@ -1015,28 +1034,46 @@ export. When you change one side, change the other:
 Every feature that downloads a file uses one naming convention and one confirm
 gate, so a download never happens with a surprise filename.
 
-**Naming.** `{YYYYMMDD}_{hh-mmAMPM} - {Document Name}.{extension}`, e.g.
-`20261008_07-00PM - Women Choir Suguan.pdf`. The timestamp half comes from
-`filenameTimestampPHT()` in `src/lib/phDate.ts` (Philippine time, 12-hour
-clock, underscore between date and time). All naming helpers live in
-`src/lib/exportNaming.ts` and are covered by `exportNaming.test.ts`:
+**Naming.** `{Document Name} - {YYYYMMDD}_{hh-mmAMPM}.{extension}`, e.g.
+`Women Choir Suguan - Midweek - Pagsamba - 20261008_07-00PM.pdf`. The document
+name leads because it is what the user recognises in a download folder; the
+timestamp only disambiguates two exports of the same document and therefore
+comes last. The timestamp comes from `filenameTimestampPHT()` in
+`src/lib/phDate.ts` (Philippine time, 12-hour clock, underscore between date
+and time). All naming helpers live in `src/lib/exportNaming.ts` and are covered
+by `exportNaming.test.ts`:
 
 - `exportFileName(name, ext)` builds the whole string and sanitises the
   document name through `sanitizeExportName`, which removes the characters a
   file system rejects (`<>:"/\|?*`). **Never build a filename alongside it with
-  a hand-rolled stamp or a raw `.replace`.** `suguanFileName` in
-  `src/lib/suguanUtils.ts` is the Suguan sheet's wrapper (group word + optional
-  service type), so all four Suguan renderers share it.
-- Document names by feature: Choir Suguan is `{Women|Men|Mixed} Choir Suguan`
-  with ` - {Service}` appended when the service type is known (e.g.
-  `- Pagsamba`); **Organist Suguan is not gender-specific** and stays a plain
-  `Organist Suguan`; Koro exports are `{Title} - Koro` and `{Title} - Suguan`;
-  the Master List is `{Women Choir|Men Choir} Master List` or plain
-  `Master List` (spreadsheets follow the gender filter via
-  `masterListExportDocumentName`, the PDF is always plain `Master List`); the
-  backup is `Inc Choir Backup`. `Trainees List`, `Members History`, and
-  `Audit Logs` names exist as conventions for future features — do not build
-  new export UIs for them without asking.
+  a hand-rolled stamp or a raw `.replace`.** A name states the module that
+  exports it, and tags the choir wherever both choirs can export the same kind
+  of document.
+- Choir Suguan (`suguanFileName` in `src/lib/suguanUtils.ts`, shared by every
+  Suguan renderer and by Suguan History) is `{Women|Men|Mixed} Choir Suguan`,
+  then the coverage token from `coverageExportLabel` — `Midweek`, `Weekend`, or
+  `One Week` — when the record has a coverage template (legacy records without
+  one simply omit it), then ` - {Service}` when the service type is known.
+- Extra Occasion names lead with the Pagtupad date in `Dec 12, 2026` form:
+  `Dec 12, 2026 Wedding Suguan` (blank name → `Dec 12, 2026 Extra Occasion
+  Suguan`; no date → prefix omitted). `extraOccasionExportDocumentName`
+  takes the date, and every caller passes the Pagtupad column's date when it
+  is enabled — the live makers pass `state.pagtupad.date`, saved records pass
+  `suguan.pagtupadDate`.
+- Attendance is `{AWS|PNK} Attendance - {Sheet title}` (blank title leaves the
+  choir tag) via `attendanceExportDocumentName`; the trainee/Nagsasanay sheet
+  is `{AWS|PNK} Nagsasanay Attendance` via
+  `traineeAttendanceExportDocumentName`.
+- Koro exports are `Koro Seating - {Title}` and `Koro Suguan - {Title}` via
+  `koroExportDocumentName`, in both the maker and the renderers' fallbacks.
+- The Master List is `{AWS|PNK} {Women Choir|Men Choir }Master List` (the gender
+  tag follows the filter via `masterListExportDocumentName`; the PDF is the
+  whole choir). The Settings screen's separate PDF covers both choirs at once,
+  so its name is `All Choirs Master List`. The backup is `Inc Choir Backup`.
+  **Organist Suguan is not gender-specific** and stays a plain
+  `Organist Suguan`. `Trainees List`, `Members History`, and `Audit Logs`
+  names exist as conventions for future features — do not build new export UIs
+  for them without asking.
 
 **Preview gate.** Do not call a download from a button. Every export surface
 renders `ExportPreviewDialog` through the `useExportPreview` hook

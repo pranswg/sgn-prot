@@ -8,14 +8,14 @@ import { sortMasterListPdfMembers } from '@/lib/masterListPdfData'
 import { formatDateKeyLongDate, type DateKey } from '@/lib/phDate'
 import { clampCustomBodyFontSize } from '@/lib/suguanUtils'
 
-export type MasterListAttendanceRow =
+export type AttendanceSheetRow =
   | { kind: 'section'; label: string }
   | { kind: 'member'; member: Member; name: string; number: number }
   | { kind: 'trainee'; name: string; number: number }
   | { kind: 'page-break' }
 
-export type MasterListAttendancePageRow = Exclude<
-  MasterListAttendanceRow,
+export type AttendanceSheetPageRow = Exclude<
+  AttendanceSheetRow,
   { kind: 'page-break' }
 >
 
@@ -47,29 +47,29 @@ export function formatAttendanceDateSummary(dates: readonly DateKey[]): string {
     .join('; ')
 }
 
-export interface MasterListAttendanceFirstPage {
+export interface AttendanceSheetFirstPage {
   height: number
   finalHeight: number
 }
 
-export function paginateMasterListAttendanceRows(
-  rows: MasterListAttendanceRow[],
+export function paginateAttendanceSheetRows(
+  rows: AttendanceSheetRow[],
   regularPageHeight: number,
   finalPageHeight: number,
   memberRowHeight = 26,
   sectionRowHeight = 22,
-  firstPage?: MasterListAttendanceFirstPage,
-): MasterListAttendancePageRow[][] {
-  const heightOf = (row: MasterListAttendanceRow) =>
+  firstPage?: AttendanceSheetFirstPage,
+): AttendanceSheetPageRow[][] {
+  const heightOf = (row: AttendanceSheetRow) =>
     row.kind === 'section'
       ? sectionRowHeight
       : row.kind === 'page-break'
         ? 0
         : memberRowHeight
-  const totalHeight = (items: MasterListAttendanceRow[]) =>
+  const totalHeight = (items: AttendanceSheetRow[]) =>
     items.reduce((height, row) => height + heightOf(row), 0)
 
-  const pages: MasterListAttendancePageRow[][] = []
+  const pages: AttendanceSheetPageRow[][] = []
   let offset = 0
   let currentSection: string | undefined
 
@@ -91,14 +91,14 @@ export function paginateMasterListAttendanceRows(
     if (!hasPageBreak && totalHeight(finalPageRows) <= pageFinalHeight) {
       pages.push(
         finalPageRows.filter(
-          (row): row is MasterListAttendancePageRow =>
+          (row): row is AttendanceSheetPageRow =>
             row.kind !== 'page-break',
         ),
       )
       break
     }
 
-    const pageRows: MasterListAttendancePageRow[] = [...continuation]
+    const pageRows: AttendanceSheetPageRow[] = [...continuation]
     let usedHeight = totalHeight(continuation)
     const pageStart = offset
     while (offset < rows.length) {
@@ -157,7 +157,7 @@ function memberRows(
   voices: VoicePosition[],
   lastNameFirst: boolean,
   counter: AttendanceCounter,
-): MasterListAttendanceRow[] {
+): AttendanceSheetRow[] {
   return sortMasterListPdfMembers(items, voices, 'name').map((member) => ({
     kind: 'member',
     member,
@@ -172,7 +172,7 @@ function traineeSection(
   include: boolean,
   lastNameFirst: boolean,
   counter: AttendanceCounter,
-): MasterListAttendanceRow[] {
+): AttendanceSheetRow[] {
   if (!include) return []
   const selected = sortTrainees(
     trainees.filter(
@@ -200,7 +200,7 @@ function pnkRows(
   includeNagsasanayMen: boolean,
   includeNagsasanayWomen: boolean,
   lastNameFirst: boolean,
-): MasterListAttendanceRow[] {
+): AttendanceSheetRow[] {
   const counter: AttendanceCounter = { value: 0 }
   return (['female', 'male'] as const).flatMap((gender) => {
     const genderMembers = members.filter((member) => member.gender === gender)
@@ -256,7 +256,7 @@ function pnkRows(
   })
 }
 
-export function buildMasterListAttendanceRows(
+export function buildAttendanceSheetRows(
   members: Member[],
   voices: VoicePosition[],
   selectedVoiceIds: readonly string[] | null,
@@ -265,7 +265,7 @@ export function buildMasterListAttendanceRows(
   includeNagsasanayWomen = false,
   lastNameFirst = false,
   choir: Choir = 'aws',
-): MasterListAttendanceRow[] {
+): AttendanceSheetRow[] {
   const activeMembers = members.filter((member) => member.isActive)
   const counter: AttendanceCounter = { value: 0 }
 
@@ -356,9 +356,9 @@ export function buildMasterListAttendanceRows(
  * One printed attendance sheet. A separated sheet carries the choir name that
  * prints under the dates; the combined sheet has an empty label.
  */
-export interface MasterListAttendanceSheet {
+export interface AttendanceSheetSection {
   label: string
-  rows: MasterListAttendanceRow[]
+  rows: AttendanceSheetRow[]
 }
 
 /**
@@ -368,7 +368,7 @@ export interface MasterListAttendanceSheet {
  * Nagsasanay Men); each numbers its own roster and is skipped when empty. PNK
  * already reads Babae then Lalaki, so it stays one sheet.
  */
-export function buildMasterListAttendanceSheets(
+export function buildAttendanceSheetSections(
   members: Member[],
   voices: VoicePosition[],
   selectedVoiceIds: readonly string[] | null,
@@ -378,12 +378,12 @@ export function buildMasterListAttendanceSheets(
   lastNameFirst = false,
   choir: Choir = 'aws',
   separateChoirs = false,
-): MasterListAttendanceSheet[] {
+): AttendanceSheetSection[] {
   if (!separateChoirs || choir === 'pnk') {
     return [
       {
         label: '',
-        rows: buildMasterListAttendanceRows(
+        rows: buildAttendanceSheetRows(
           members,
           voices,
           selectedVoiceIds,
@@ -401,7 +401,7 @@ export function buildMasterListAttendanceSheets(
   return (['female', 'male'] as const)
     .map((gender) => {
       const counter: AttendanceCounter = { value: 0 }
-      const rows: MasterListAttendanceRow[] = []
+      const rows: AttendanceSheetRow[] = []
       const genderMembers = activeMembers.filter(
         (member) => member.gender === gender,
       )
@@ -467,7 +467,7 @@ export const MIN_ATTENDANCE_ROW_SCALE = 0.8
  * separate-sheet mode's roster break) disables compaction.
  */
 export function fitAttendanceRowHeights(
-  rows: readonly MasterListAttendanceRow[],
+  rows: readonly AttendanceSheetRow[],
   availableHeight: number,
   memberRowHeight: number,
   sectionRowHeight: number,

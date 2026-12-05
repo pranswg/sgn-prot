@@ -19,6 +19,46 @@ export type AttendanceSheetPageRow = Exclude<
   { kind: 'page-break' }
 >
 
+/** `6`, `6-11` — one stretch of consecutive days inside a month. */
+function consecutiveDayRuns(dates: readonly DateKey[]): string[] {
+  const days = dates
+    .map((date) => Number(date.slice(8, 10)))
+    .sort((left, right) => left - right)
+  const runs: string[] = []
+  let start = days[0]
+  let previous = days[0]
+  for (const day of days.slice(1)) {
+    if (day === previous + 1) {
+      previous = day
+      continue
+    }
+    runs.push(start === previous ? String(start) : `${start}-${previous}`)
+    start = day
+    previous = day
+  }
+  if (days.length > 0) {
+    runs.push(start === previous ? String(start) : `${start}-${previous}`)
+  }
+  return runs
+}
+
+/** `17`, `6-9, and 12-13` — the last run carries the "and". */
+function joinDayRuns(runs: readonly string[]): string {
+  if (runs.length === 0) return ''
+  if (runs.length === 1) return runs[0]
+  return `${runs.slice(0, -1).join(', ')}, and ${runs[runs.length - 1]}`
+}
+
+/**
+ * The dates line the printed sheet prints above the table.
+ *
+ * A straight run of consecutive days collapses into one range, because a week of
+ * sessions reads far better as `December 6-11, 2026` than as six comma-separated
+ * numbers. Separate stretches keep their own ranges and the last one takes the
+ * "and": `December 6-9, and 12-13, 2026`. Months never merge into one range — a
+ * month group dates the year, and a sheet that crosses a month boundary joins
+ * the groups with a semicolon.
+ */
 export function formatAttendanceDateSummary(dates: readonly DateKey[]): string {
   const uniqueDates = [...new Set(dates)].sort((left, right) =>
     left.localeCompare(right),
@@ -39,10 +79,7 @@ export function formatAttendanceDateSummary(dates: readonly DateKey[]): string {
       }
       const year = monthDates[0].slice(0, 4)
       const monthName = formatDateKeyLongDate(monthDates[0]).split(' ')[0]
-      const dayList = monthDates.map((date) =>
-        String(Number(date.slice(8, 10))),
-      )
-      return `${monthName} ${dayList.join(', ')}, ${year}`
+      return `${monthName} ${joinDayRuns(consecutiveDayRuns(monthDates))}, ${year}`
     })
     .join('; ')
 }

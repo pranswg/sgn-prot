@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarPlus, FileDown, FileText, X } from 'lucide-react'
+import { CalendarPlus, FileDown, FileText, Save, X } from 'lucide-react'
 import type { Choir, Member, Trainee } from '@/core/types/member'
 import type {
   DutyRole,
@@ -8,6 +8,7 @@ import type {
 } from '@/core/types/suguan'
 import { resolvePmDutyRole } from '@/core/constants/dutyRoles'
 import { memberHasRank } from '@/lib/memberRanks'
+import type { AttendanceSheet } from '@/store/attendanceStore'
 import {
   DEFAULT_DOC_FORMAT,
   PAPER_SIZE_LABELS,
@@ -39,6 +40,21 @@ import type { AttendanceSheetOptions } from './attendancePdf'
 
 export type AttendanceExportFormat = 'pdf' | 'docx'
 
+/** The settings window's result: everything a sheet stores beyond its marks. */
+export type AttendanceDialogResult = Pick<
+  AttendanceSheetOptions,
+  | 'dates'
+  | 'title'
+  | 'groupByVoice'
+  | 'selectedVoiceIds'
+  | 'includeNagsasanayMen'
+  | 'includeNagsasanayWomen'
+  | 'separateChoirs'
+  | 'lastNameFirst'
+  | 'docFormat'
+  | 'pangulongName'
+>
+
 interface AttendanceDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -47,22 +63,24 @@ interface AttendanceDialogProps {
   trainees: Trainee[]
   voices: VoicePosition[]
   dutyRoles: DutyRole[]
-  onGenerate: (
-    options: Pick<
-      AttendanceSheetOptions,
-      | 'dates'
-      | 'title'
-      | 'groupByVoice'
-      | 'selectedVoiceIds'
-      | 'includeNagsasanayMen'
-      | 'includeNagsasanayWomen'
-      | 'separateChoirs'
-      | 'lastNameFirst'
-      | 'docFormat'
-      | 'pangulongName'
-    >,
+  /**
+   * The saved sheet being edited. When present the window opens with that
+   * sheet's own settings, and its footer saves instead of exporting.
+   */
+  sheet?: AttendanceSheet
+  onGenerate?: (
+    options: AttendanceDialogResult,
     format: AttendanceExportFormat,
   ) => void
+  /** Present in edit mode: rewrites the sheet's settings, marks untouched. */
+  onSave?: (options: AttendanceDialogResult) => void
+}
+
+/** `Juan Dela Cruz` — the display form a sheet stores for its Pangulong. */
+function memberFullName(member: Member): string {
+  return [member.firstName, member.middleName, member.lastName, member.suffix]
+    .filter(Boolean)
+    .join(' ')
 }
 
 export function AttendanceDialog({
@@ -73,9 +91,12 @@ export function AttendanceDialog({
   trainees,
   voices,
   dutyRoles,
+  sheet,
   onGenerate,
+  onSave,
 }: AttendanceDialogProps) {
   const isPnk = choir === 'pnk'
+  const isEdit = sheet !== undefined
   const activeMembers = members.filter((member) => member.isActive)
   const activeTrainees = trainees.filter(
     (trainee) => trainee.status === 'active',
@@ -92,19 +113,43 @@ export function AttendanceDialog({
         `${right.lastName} ${right.firstName}`,
       ),
     )
-  const [dateDraft, setDateDraft] = useState<DateKey>(todayPHT())
-  const [dates, setDates] = useState<DateKey[]>([])
-  const [title, setTitle] = useState('')
-  const [groupByVoice, setGroupByVoice] = useState(true)
-  const [selectedVoiceIds, setSelectedVoiceIds] = useState<string[]>([])
-  const [includeNagsasanayMen, setIncludeNagsasanayMen] = useState(false)
-  const [includeNagsasanayWomen, setIncludeNagsasanayWomen] = useState(false)
-  const [lastNameFirst, setLastNameFirst] = useState(true)
-  const [pangulongMemberId, setPangulongMemberId] = useState('')
-  const [separateChoirs, setSeparateChoirs] = useState(false)
-  const [docFormat, setDocFormat] = useState<SuguanDocFormat>(() => ({
-    ...DEFAULT_DOC_FORMAT,
-  }))
+  const lastSavedDate = sheet?.dates[sheet.dates.length - 1]
+  const [dateDraft, setDateDraft] = useState<DateKey>(
+    lastSavedDate ?? todayPHT(),
+  )
+  const [dates, setDates] = useState<DateKey[]>(() =>
+    sheet ? [...sheet.dates] : [],
+  )
+  const [title, setTitle] = useState(sheet?.title ?? '')
+  const [groupByVoice, setGroupByVoice] = useState(sheet?.groupByVoice ?? true)
+  const [selectedVoiceIds, setSelectedVoiceIds] = useState<string[]>(() =>
+    sheet ? [...sheet.voiceIds] : [],
+  )
+  const [includeNagsasanayMen, setIncludeNagsasanayMen] = useState(
+    sheet?.includeNagsasanayMen ?? false,
+  )
+  const [includeNagsasanayWomen, setIncludeNagsasanayWomen] = useState(
+    sheet?.includeNagsasanayWomen ?? false,
+  )
+  const [lastNameFirst, setLastNameFirst] = useState(
+    sheet?.lastNameFirst ?? true,
+  )
+  // The sheet stores the printed signatory name, not an id, so the picker is
+  // re-selected by matching that name against the current Master List.
+  const [pangulongMemberId, setPangulongMemberId] = useState(() => {
+    const name = sheet?.pangulongName
+    if (!name) return ''
+    return (
+      pangulongMembers.find((member) => memberFullName(member) === name)?.id ??
+      ''
+    )
+  })
+  const [separateChoirs, setSeparateChoirs] = useState(
+    sheet?.separateChoirs ?? false,
+  )
+  const [docFormat, setDocFormat] = useState<SuguanDocFormat>(() =>
+    sheet ? { ...sheet.docFormat } : { ...DEFAULT_DOC_FORMAT },
+  )
   const [docOpen, setDocOpen] = useState(false)
   const [error, setError] = useState('')
   const normalizedFormat = normalizeDocFormat(docFormat)
@@ -128,14 +173,15 @@ export function AttendanceDialog({
     setError('')
   }
 
-  const handleGenerate = (format: AttendanceExportFormat) => {
+  /** Validates the form, or assembles the sheet settings when it is legal. */
+  const buildOptions = (): AttendanceDialogResult | null => {
     if (!title.trim()) {
       setError('Enter a title for the attendance sheet.')
-      return
+      return null
     }
     if (dates.length === 0) {
       setError('Add at least one attendance date.')
-      return
+      return null
     }
     const selectedPangulong = isPnk
       ? undefined
@@ -147,7 +193,7 @@ export function AttendanceDialog({
           ? 'No active Pangulong Mang-aawit is available in the Master List.'
           : 'Select an active Pangulong Mang-aawit for the signatory.',
       )
-      return
+      return null
     }
     const hasTraineesToInclude =
       (includeNagsasanayMen &&
@@ -156,7 +202,7 @@ export function AttendanceDialog({
         activeTrainees.some((trainee) => trainee.gender === 'female'))
     if (activeMembers.length === 0 && !hasTraineesToInclude) {
       setError('There are no active members or selected trainees to include.')
-      return
+      return null
     }
     if (
       !isPnk &&
@@ -165,7 +211,7 @@ export function AttendanceDialog({
       selectedVoiceIds.length === 0
     ) {
       setError('Select at least one voice position.')
-      return
+      return null
     }
     if (
       !isPnk &&
@@ -177,34 +223,39 @@ export function AttendanceDialog({
       )
     ) {
       setError('No Master List members are assigned to the selected voice positions.')
-      return
+      return null
     }
     setError('')
+    return {
+      dates,
+      title: title.trim(),
+      groupByVoice: isPnk ? false : groupByVoice,
+      selectedVoiceIds: isPnk ? [] : selectedVoiceIds,
+      includeNagsasanayMen,
+      includeNagsasanayWomen,
+      separateChoirs: isPnk ? false : separateChoirs,
+      lastNameFirst,
+      docFormat,
+      pangulongName: selectedPangulong
+        ? [
+            selectedPangulong.firstName,
+            selectedPangulong.middleName,
+            selectedPangulong.lastName,
+            selectedPangulong.suffix,
+          ]
+            .filter(Boolean)
+            .join(' ')
+        : '',
+    }
+  }
+
+  const submit = (
+    action: (options: AttendanceDialogResult) => void,
+  ) => {
+    const options = buildOptions()
+    if (!options) return
     onOpenChange(false)
-    onGenerate(
-      {
-        dates,
-        title: title.trim(),
-        groupByVoice: isPnk ? false : groupByVoice,
-        selectedVoiceIds: isPnk ? [] : selectedVoiceIds,
-        includeNagsasanayMen,
-        includeNagsasanayWomen,
-        separateChoirs: isPnk ? false : separateChoirs,
-        lastNameFirst,
-        docFormat,
-        pangulongName: selectedPangulong
-          ? [
-              selectedPangulong.firstName,
-              selectedPangulong.middleName,
-              selectedPangulong.lastName,
-              selectedPangulong.suffix,
-            ]
-              .filter(Boolean)
-              .join(' ')
-          : '',
-      },
-      format,
-    )
+    action(options)
   }
 
   return (
@@ -213,8 +264,9 @@ export function AttendanceDialog({
         <DialogHeader>
           <DialogTitle>Master List Attendance Sheet</DialogTitle>
           <DialogDescription>
-            Add the attendance dates, choose how members are grouped, and set
-            up the printed document.
+            {isEdit
+              ? 'Change the dates, grouping, or document setup. The attendance marks already recorded are kept.'
+              : 'Add the attendance dates, choose how members are grouped, and set up the printed document.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -484,14 +536,38 @@ export function AttendanceDialog({
           >
             Cancel
           </Button>
-          <Button type="button" onClick={() => handleGenerate('pdf')}>
-            <FileDown className="size-4" />
-            Export to PDF
-          </Button>
-          <Button type="button" onClick={() => handleGenerate('docx')}>
-            <FileDown className="size-4" />
-            Export to Word
-          </Button>
+          {isEdit ? (
+            <Button
+              type="button"
+              onClick={() => submit((options) => onSave?.(options))}
+            >
+              <Save className="size-4" />
+              Save changes
+            </Button>
+          ) : (
+            onGenerate && (
+              <>
+                <Button
+                  type="button"
+                  onClick={() =>
+                    submit((options) => onGenerate(options, 'pdf'))
+                  }
+                >
+                  <FileDown className="size-4" />
+                  Export to PDF
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() =>
+                    submit((options) => onGenerate(options, 'docx'))
+                  }
+                >
+                  <FileDown className="size-4" />
+                  Export to Word
+                </Button>
+              </>
+            )
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

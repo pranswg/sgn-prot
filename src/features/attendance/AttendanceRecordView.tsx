@@ -15,6 +15,7 @@ import {
   Download,
   FileDown,
   FileText,
+  Pencil,
   Search,
   UserMinus,
   Users,
@@ -38,7 +39,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { useAttendanceStore } from '@/store/attendanceStore'
+import { useAttendanceStore, pruneAttendancePresent } from '@/store/attendanceStore'
 import {
   compareDateKeys,
   dayOfMonthKey,
@@ -76,6 +77,11 @@ interface AttendanceRecordViewProps {
   voices: StoredVoice[]
   canEditMembers: boolean
   onClose: () => void
+  /**
+   * Reopens the Master List Attendance Sheet window with this sheet's settings,
+   * so its dates, grouping and document setup can still be changed.
+   */
+  onEdit?: () => void
 }
 
 const AVATAR_TONES = [
@@ -276,6 +282,7 @@ export function AttendanceRecordView({
   voices,
   canEditMembers,
   onClose,
+  onEdit,
 }: AttendanceRecordViewProps) {
   const attendanceStore = useAttendanceStore()
   const isMobile = useIsMobile()
@@ -308,6 +315,17 @@ export function AttendanceRecordView({
   const [focusDate, setFocusDate] = useState<DateKey>(() =>
     defaultFocusDate(sheet, roster),
   )
+  // Editing the sheet can add or remove dates. The workspace follows the saved
+  // sheet: a dropped date takes its marks out of the draft (the store already
+  // pruned them, so the two stay equal), and a focus date that no longer exists
+  // moves to a real one.
+  const sheetDateKey = sheet.dates.join('|')
+  const [loadedDatesKey, setLoadedDatesKey] = useState(sheetDateKey)
+  if (loadedDatesKey !== sheetDateKey) {
+    setLoadedDatesKey(sheetDateKey)
+    setDraft((current) => pruneAttendancePresent(current, sheet.dates))
+    setFocusDate(defaultFocusDate(sheet, roster))
+  }
   const [onlyAbsent, setOnlyAbsent] = useState(false)
   const [query, setQuery] = useState('')
   const [voiceFilter, setVoiceFilter] = useState('all')
@@ -756,6 +774,16 @@ export function AttendanceRecordView({
         </div>
 
         <div className="sticky bottom-2 z-20 flex items-center gap-2 rounded-xl border border-border/70 bg-card/95 p-2 shadow-lg backdrop-blur">
+          {onEdit && (
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Edit attendance sheet"
+              onClick={onEdit}
+            >
+              <Pencil className="size-4" />
+            </Button>
+          )}
           <Button
             className="flex-1"
             disabled={!canEditMembers || !dirty || saving}
@@ -789,6 +817,12 @@ export function AttendanceRecordView({
         actions={
           <>
             <span className="hidden lg:flex">{saveState}</span>
+            {onEdit && (
+              <Button variant="outline" onClick={onEdit}>
+                <Pencil className="size-4" />
+                Edit sheet
+              </Button>
+            )}
             {exportMenu}
             <Button
               disabled={!canEditMembers || !dirty || saving}

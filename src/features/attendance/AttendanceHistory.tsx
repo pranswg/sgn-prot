@@ -7,6 +7,7 @@ import {
   FileText,
   MoreHorizontal,
   Music2,
+  Pencil,
   Plus,
   Search,
   Trash2,
@@ -67,6 +68,8 @@ interface AttendanceHistoryProps {
   canEditMembers: boolean
   onOpen: (id: string) => void
   onCreate?: () => void
+  /** Reopens the sheet's settings window. Absent when the caller cannot edit. */
+  onEdit?: (id: string) => void
 }
 
 type LibraryFilter = 'all' | 'needs-marking' | 'exported'
@@ -168,6 +171,7 @@ export function AttendanceHistory({
   canEditMembers,
   onOpen,
   onCreate,
+  onEdit,
 }: AttendanceHistoryProps) {
   const sheets = useAttendanceStore((s) => s.sheets)
   const voices = useSettingsStore((s) => s.voices)
@@ -467,6 +471,7 @@ export function AttendanceHistory({
                 onOpen={onOpen}
                 onExport={handleExportFromHistory}
                 onDelete={setDeleteTarget}
+                onEdit={onEdit}
               />
             ))}
           </ul>
@@ -518,6 +523,7 @@ function SheetRow({
   onOpen,
   onExport,
   onDelete,
+  onEdit,
 }: {
   row: LibraryRow
   voices: StoredVoice[]
@@ -525,6 +531,7 @@ function SheetRow({
   onOpen: (id: string) => void
   onExport: (sheet: AttendanceSheet, format: 'pdf' | 'word') => void
   onDelete: (id: string) => void
+  onEdit?: (id: string) => void
 }) {
   const { sheet, progress, rosterSize } = row
   const status = STATUS_META[progress.state]
@@ -651,6 +658,15 @@ function SheetRow({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
+            {canEditMembers && onEdit && (
+              <>
+                <DropdownMenuItem onClick={() => onEdit(sheet.id)}>
+                  <Pencil className="mr-2 size-4" />
+                  Edit sheet
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
             <DropdownMenuItem onClick={() => onExport(sheet, 'pdf')}>
               <FileDown className="mr-2 size-4" />
               Export PDF

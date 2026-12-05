@@ -14,6 +14,7 @@ import { attendanceExportDocumentName } from '@/lib/exportNaming'
 import type { Choir } from '@/core/types/member'
 import {
   AttendanceDialog,
+  type AttendanceDialogResult,
   type AttendanceExportFormat,
 } from './AttendanceDialog'
 import { AttendanceHistory } from './AttendanceHistory'
@@ -58,9 +59,15 @@ export function AttendancePage({ choir = 'aws' }: { choir?: Choir }) {
 
   const [openSheetId, setOpenSheetId] = useState<string | null>(null)
   const [setupOpen, setSetupOpen] = useState(false)
+  /** The saved sheet whose settings window is open, if any. */
+  const [editingId, setEditingId] = useState<string | null>(null)
   const sheet = useMemo(
     () => (openSheetId ? attendanceStore.getSheet(openSheetId) : undefined),
     [openSheetId, attendanceStore],
+  )
+  const editingSheet = useMemo(
+    () => (editingId ? attendanceStore.getSheet(editingId) : undefined),
+    [editingId, attendanceStore],
   )
 
   // A formal transfer moves the member off the Master List, so a sheet never
@@ -74,19 +81,7 @@ export function AttendancePage({ choir = 'aws' }: { choir?: Choir }) {
   const documentName = `${choirLabel} Attendance`
 
   const handleGenerate = (
-    options: Pick<
-      AttendanceSheetOptions,
-      | 'dates'
-      | 'title'
-      | 'groupByVoice'
-      | 'selectedVoiceIds'
-      | 'includeNagsasanayMen'
-      | 'includeNagsasanayWomen'
-      | 'separateChoirs'
-      | 'lastNameFirst'
-      | 'docFormat'
-      | 'pangulongName'
-    >,
+    options: AttendanceDialogResult,
     format: AttendanceExportFormat,
   ) => {
     const created = attendanceStore.createSheet({ ...options, choir })
@@ -133,6 +128,21 @@ export function AttendancePage({ choir = 'aws' }: { choir?: Choir }) {
     })
   }
 
+  /**
+   * Saves the settings window of an existing sheet: the dates, grouping and
+   * document setup are rewritten in place, and the marks it already holds are
+   * kept (a date removed from the sheet takes its own marks with it).
+   */
+  const handleUpdate = (options: AttendanceDialogResult) => {
+    if (!editingSheet) return
+    void attendanceStore
+      .updateSheet(editingSheet.id, { ...options, choir: editingSheet.choir })
+      .then((accepted) => {
+        if (accepted) toast.success('Attendance sheet updated.')
+        else toast.error('Could not update the attendance sheet.')
+      })
+  }
+
   return (
     <div className="flex flex-col gap-4">
       {exportPreview}
@@ -149,6 +159,7 @@ export function AttendancePage({ choir = 'aws' }: { choir?: Choir }) {
           voices={voices}
           canEditMembers={canEditMembers}
           onClose={() => setOpenSheetId(null)}
+          onEdit={canEditMembers ? () => setEditingId(sheet.id) : undefined}
         />
       ) : (
         <>
@@ -172,6 +183,7 @@ export function AttendancePage({ choir = 'aws' }: { choir?: Choir }) {
             canEditMembers={canEditMembers}
             onOpen={(id) => setOpenSheetId(id)}
             onCreate={canCreateSheet ? () => setSetupOpen(true) : undefined}
+            onEdit={canEditMembers ? setEditingId : undefined}
           />
         </>
       )}
@@ -186,6 +198,25 @@ export function AttendancePage({ choir = 'aws' }: { choir?: Choir }) {
           voices={voices}
           dutyRoles={dutyRoles}
           onGenerate={handleGenerate}
+        />
+      )}
+
+      {/* The same window, opened on a saved sheet so its dates, grouping and
+          document setup can still be changed. */}
+      {editingSheet && (
+        <AttendanceDialog
+          key={editingSheet.id}
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditingId(null)
+          }}
+          choir={choir}
+          members={directoryMembers}
+          trainees={trainees}
+          voices={voices}
+          dutyRoles={dutyRoles}
+          sheet={editingSheet}
+          onSave={handleUpdate}
         />
       )}
     </div>

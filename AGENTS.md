@@ -978,6 +978,25 @@ boundaries, so a change in one feature rarely reaches another.
   the Suguan preset's 11 pt), dates and "Lagda" share one tight 36 pt header
   row, and the separated Babae / Lalaki sheets are an AWS-only checkbox that is
   off by default — PNK stays one Babae/Lalaki sheet.
+- **Attendance sheets are editable after they are created.** The same
+  `AttendanceDialog` is the edit window: pass it a `sheet` and it opens on that
+  sheet's own settings (title, dates, grouping, trainees, separate sheets,
+  name order, Pangulong, document setup) with a **Save changes** footer instead
+  of the two export buttons. `attendanceStore.updateSheet` rewrites those
+  settings in place, keeps `id`/`createdAt`/`createdBy`/`lastExportedAt` and the
+  marks, and drops the marks of a date the sheet no longer asks about
+  (`pruneAttendancePresent`, which `AttendanceRecordView` also uses so a removed
+  date cannot be saved back). Entry points are **Edit sheet** in the record view
+  and **Edit sheet** in the library row's kebab; both need `edit-members`.
+  `AttendancePage` keys the edit dialog by sheet id, so reopening it always
+  seeds from the saved copy rather than a stale draft.
+- **The printed dates line collapses consecutive days into ranges.**
+  `formatAttendanceDateSummary` (`attendanceSheet.ts`) prints a straight week as
+  `December 6-11, 2026` and separate stretches as
+  `December 6-9, and 12-13, 2026` (the last run carries the "and") instead of
+  listing every day. Months never merge into one range: each month group dates
+  its own year, and a sheet that crosses a month boundary joins the groups with
+  a semicolon.
 - **members-history** — the per-choir archive: compact rows, the membership
   timeline dialog, and the shared transfer/restore dialogs.
 - **suguan-builder** — the multi-step Suguan sheet. Steps are defined in

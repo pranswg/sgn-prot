@@ -400,6 +400,30 @@ test('formats attendance dates in a single summary line', () => {
     formatAttendanceDateSummary(['2026-10-17']),
     'October 17, 2026',
   )
+  // A straight run collapses into one range.
+  assert.equal(
+    formatAttendanceDateSummary([
+      '2026-12-09',
+      '2026-12-06',
+      '2026-12-07',
+      '2026-12-08',
+      '2026-12-10',
+      '2026-12-11',
+    ]),
+    'December 6-11, 2026',
+  )
+  // Separate stretches keep their own ranges, and the last one takes the "and".
+  assert.equal(
+    formatAttendanceDateSummary([
+      '2026-12-12',
+      '2026-12-06',
+      '2026-12-07',
+      '2026-12-08',
+      '2026-12-09',
+      '2026-12-13',
+    ]),
+    'December 6-9, and 12-13, 2026',
+  )
   assert.equal(
     formatAttendanceDateSummary([
       '2026-10-20',
@@ -407,7 +431,7 @@ test('formats attendance dates in a single summary line', () => {
       '2026-10-19',
       '2026-10-17',
     ]),
-    'October 17, 19, 20, 2026',
+    'October 17, and 19-20, 2026',
   )
   assert.equal(
     formatAttendanceDateSummary(['2026-10-17', '2026-11-02']),

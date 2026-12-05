@@ -45,6 +45,13 @@ export interface AttendanceSheetInput {
 interface AttendanceState {
   sheets: AttendanceSheet[]
   createSheet: (input: AttendanceSheetInput) => AttendanceSheet | null
+  /**
+   * Rewrites a saved sheet's settings (title, dates, grouping, document setup)
+   * and keeps its marks. Marks for a date the sheet no longer asks about are
+   * dropped with it, so the stored record always matches the printed one.
+   * Resolves to whether the server accepted the write.
+   */
+  updateSheet: (id: string, input: AttendanceSheetInput) => Promise<boolean>
   getSheet: (id: string) => AttendanceSheet | undefined
   setPresent: (sheetId: string, personKey: string, dateKey: DateKey, present: boolean) => void
   /** Resolves to whether the server accepted the write, so an editor can report
@@ -62,6 +69,24 @@ interface AttendanceState {
 
 function currentAccountName(): string {
   return useAuthStore.getState().currentAccount()?.fullName ?? ''
+}
+
+/**
+ * Keeps only the marks that belong to a date the sheet still asks about, and
+ * drops people left with none. Shared by the store (when a sheet is edited) and
+ * the marking workspace (so a removed date cannot be saved back).
+ */
+export function pruneAttendancePresent(
+  present: Record<string, DateKey[]>,
+  dates: readonly DateKey[],
+): Record<string, DateKey[]> {
+  const keep = new Set(dates)
+  const next: Record<string, DateKey[]> = {}
+  for (const [personKey, marked] of Object.entries(present)) {
+    const kept = marked.filter((date) => keep.has(date))
+    if (kept.length > 0) next[personKey] = kept.sort(compareDateKeys)
+  }
+  return next
 }
 
 function writeSheet(
@@ -111,6 +136,40 @@ export const useAttendanceStore = create<AttendanceState>()(
       },
 
       getSheet: (id) => get().sheets.find((sheet) => sheet.id === id),
+
+      updateSheet: (id, input) => {
+        const previous = get().sheets
+        const existing = previous.find((sheet) => sheet.id === id)
+        if (!existing) return Promise.resolve(false)
+        if (!input.title.trim()) return Promise.resolve(false)
+        if (input.dates.length === 0) return Promise.resolve(false)
+        const dates = [...new Set(input.dates)].sort(compareDateKeys)
+        const next: AttendanceSheet = {
+          ...existing,
+          title: input.title.trim(),
+          dates,
+          groupByVoice: input.groupByVoice,
+          voiceIds: input.groupByVoice ? [...input.selectedVoiceIds] : [],
+          includeNagsasanayMen: input.includeNagsasanayMen,
+          includeNagsasanayWomen: input.includeNagsasanayWomen,
+          separateChoirs: input.separateChoirs,
+          lastNameFirst: input.lastNameFirst,
+          docFormat: input.docFormat,
+          pangulongName: input.pangulongName,
+          // A date the sheet no longer asks about takes its marks with it.
+          present: pruneAttendancePresent(existing.present, dates),
+          updatedAt: new Date().toISOString(),
+        }
+        set((s) => ({
+          sheets: s.sheets.map((sheet) => (sheet.id === id ? next : sheet)),
+        }))
+        return writeSheet(
+          set,
+          previous,
+          next,
+          'Could not update the attendance sheet. It was reverted.',
+        )
+      },
 
       setPresent: (sheetId, personKey, dateKey, present) => {
         const previous = get().sheets

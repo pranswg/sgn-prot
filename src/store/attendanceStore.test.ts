@@ -46,6 +46,58 @@ test('Attendance createSheet validates and sorts dates newest-first logic', () =
   assert.equal(useAttendanceStore.getState().sheets.length, 0)
 })
 
+test('updateSheet rewrites the settings and keeps the marks it can', async () => {
+  useAttendanceStore.getState().clear()
+  const sheet = useAttendanceStore.getState().createSheet(baseInput)
+  assert.ok(sheet)
+
+  const store = useAttendanceStore.getState()
+  store.setPresent(sheet.id, 'member:m-1', '2026-11-09', true)
+  store.setPresent(sheet.id, 'member:m-1', '2026-11-16', true)
+
+  const accepted = await useAttendanceStore.getState().updateSheet(sheet.id, {
+    ...baseInput,
+    title: '  Midweek Attendance  ',
+    dates: ['2026-11-16', '2026-11-23'],
+    selectedVoiceIds: ['soprano'],
+    lastNameFirst: true,
+  })
+  assert.equal(accepted, true)
+
+  const updated = useAttendanceStore.getState().getSheet(sheet.id)
+  assert.equal(updated?.title, 'Midweek Attendance')
+  assert.deepEqual(updated?.dates, ['2026-11-16', '2026-11-23'])
+  assert.deepEqual(updated?.voiceIds, ['soprano'])
+  assert.equal(updated?.lastNameFirst, true)
+  // The sheet keeps its identity and its marks — except a mark on a date the
+  // sheet no longer asks about, which is dropped with the date.
+  assert.equal(updated?.id, sheet.id)
+  assert.equal(updated?.createdAt, sheet.createdAt)
+  assert.deepEqual(updated?.present, { 'member:m-1': ['2026-11-16'] })
+
+  // A blank title or date list is refused instead of wiping the sheet.
+  assert.equal(
+    await useAttendanceStore.getState().updateSheet(sheet.id, {
+      ...baseInput,
+      title: '   ',
+    }),
+    false,
+  )
+  assert.equal(
+    await useAttendanceStore.getState().updateSheet(sheet.id, {
+      ...baseInput,
+      dates: [],
+    }),
+    false,
+  )
+  assert.equal(
+    await useAttendanceStore.getState().updateSheet('missing', baseInput),
+    false,
+  )
+
+  useAttendanceStore.getState().clear()
+})
+
 test('setPresent toggles a member on a date', () => {
   useAttendanceStore.getState().clear()
   const sheet = useAttendanceStore.getState().createSheet(baseInput)

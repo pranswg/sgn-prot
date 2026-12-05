@@ -104,6 +104,8 @@ export interface SuguanSheetSection {
   sectionId: string
   label: string
   headingType: 'schedule' | 'service' | 'voice'
+  /** Starts this section on a fresh page (a combined Extra Occasion's choir). */
+  pageBreakBefore?: boolean
   rows: { no: number; name: string }[]
 }
 
@@ -183,6 +185,7 @@ export function buildSections(
       sectionId: sec.id,
       label: sec.scheduleLabel || 'SUGUAN',
       headingType: sec.headingType ?? 'schedule',
+      pageBreakBefore: sec.pageBreakBefore === true,
       rows: mapRows(sec.assignments, oicForSection(sec.id)),
     }))
   }
@@ -436,6 +439,9 @@ function buildPageFlow(opts: FlowOptions): SheetPageBlock[][] {
   }
 
   opts.sections.forEach((section, si) => {
+    // A choir group of a combined Extra Occasion always starts its own page, so
+    // AWS and PNK singers are never mixed onto one sheet page.
+    if (section.pageBreakBefore) breakPage()
     let rowIndex = 0
     let needsLabel = true
 
@@ -826,6 +832,11 @@ export async function createSuguanExcelBlob(
   const sections = layout.sections
   for (let si = 0; si < sections.length; si++) {
     const section = sections[si]
+
+    // A combined Extra Occasion's second choir starts a fresh printed page.
+    // ExcelJS breaks *below* the row it is called on, so it goes on the last row
+    // of the previous choir, leaving this heading at the top of the new page.
+    if (section.pageBreakBefore && rn > 1) sheet.getRow(rn - 1).addPageBreak()
 
     const labelCell = sheet.getCell(rn, 2)
     labelCell.value =

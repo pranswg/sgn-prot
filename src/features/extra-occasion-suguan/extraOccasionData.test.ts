@@ -66,7 +66,7 @@ const suguan: Suguan = {
   updatedAt: '',
 }
 
-test('Extra Occasion rows group by voice and sort members alphabetically', () => {
+test('Extra Occasion rows band by choir and gender, sorted alphabetically', () => {
   const members = [
     makeMember('member-a', 'Sarah', 'Bautista'),
     makeMember('member-b', 'Kimberly', 'Andao'),
@@ -77,16 +77,89 @@ test('Extra Occasion rows group by voice and sort members alphabetically', () =>
     { id: 'alto', name: 'Alto', shortName: 'A', gender: 'female' },
   ], members, {})
 
-  assert.deepEqual(result[0].voiceSections, [
+  assert.deepEqual(result[0].choirGroups, [
     {
-      id: 'soprano-1',
-      label: 'Soprano',
-      rows: [
-        { memberId: 'member-b', name: 'Andao, Kimberly' },
-        { memberId: 'member-a', name: 'Bautista, Sarah' },
+      choir: 'aws',
+      label: 'AWS Choir',
+      // Only one choir is on the occasion, so no choir band is printed.
+      showHeading: false,
+      groups: [
+        {
+          id: 'women',
+          label: 'WOMEN',
+          rows: [
+            {
+              memberId: 'member-b',
+              name: 'Andao, Kimberly',
+              voicePosition: 'soprano-1',
+            },
+            {
+              memberId: 'member-a',
+              name: 'Bautista, Sarah',
+              voicePosition: 'soprano-1',
+            },
+          ],
+        },
       ],
     },
   ])
+})
+
+test('a combined occasion separates AWS and PNK into their own bands', () => {
+  const members = [
+    makeMember('aws-1', 'Sarah', 'Bautista'),
+    makeMember('pnk-1', 'Lyka', 'Dizon', {
+      choir: 'pnk',
+      voicePosition: 'soprano-2',
+    }),
+    makeMember('aws-2', 'Ben', 'Cruz', { gender: 'male' }),
+  ]
+  const mixed: Suguan = {
+    ...suguan,
+    group: 'mixed',
+    schedules: [
+      {
+        ...suguan.schedules[0],
+        assignments: members.map((member) => ({
+          memberId: member.id,
+          memberName: `${member.firstName} ${member.lastName}`,
+          voicePosition: member.voicePosition,
+          assignedAt: '',
+        })),
+      },
+    ],
+  }
+
+  const result = buildExtraOccasionSections(mixed, [
+    { id: 'soprano-1', name: 'Soprano 1', shortName: 'S1', gender: 'female' },
+    { id: 'soprano-2', name: 'Soprano 2', shortName: 'S2', gender: 'female' },
+    { id: 'tenor', name: 'Tenor', shortName: 'T', gender: 'male' },
+  ], members, {})
+
+  // AWS first (CHOIRS order), each split into Men/Women bands.
+  assert.deepEqual(
+    result[0].choirGroups.map((group) => [
+      group.choir,
+      group.label,
+      group.showHeading,
+      group.groups.map((band) => [
+        band.label,
+        band.rows.map((row) => row.memberId),
+      ]),
+    ]),
+    [
+      [
+        'aws',
+        'AWS Choir',
+        true,
+        [
+          ['WOMEN', ['aws-1']],
+          ['MEN', ['aws-2']],
+        ],
+      ],
+      ['pnk', 'PNK Choir', true, [['WOMEN', ['pnk-1']]]],
+    ],
+  )
 })
 
 test('Extra Occasion organista entries only include active organist-family members', () => {
@@ -132,6 +205,7 @@ test('Extra Occasion organista entries only include active organist-family membe
       {
         memberId: 'organista',
         name: 'Andao, Kimberly - RESERBANG ORGANISTA',
+        voicePosition: 'organista',
       },
     ],
   )
@@ -159,7 +233,7 @@ test('a member ranked as Organista is offered even with a regular membership', (
       { 'schedule-1': [{ memberId: ranked.id, role: 'organista' }] },
       dutyRoles,
     )[0].organistaRows,
-    [{ memberId: 'ranked', name: 'Quijano, Marion - ORGANISTA' }],
+    [{ memberId: 'ranked', name: 'Quijano, Marion - ORGANISTA', voicePosition: 'organista' }],
   )
 })
 
@@ -234,11 +308,9 @@ test('Extra Occasion adapts custom events and voice sections to the shared sheet
 
   assert.deepEqual(
     adapted.schedules.map((schedule) => [schedule.scheduleLabel, schedule.headingType]),
-    [
-      ['Friday 3:00 PM', 'schedule'],
-      ['SOPRANO', 'voice'],
-      ['ALTO', 'voice'],
-    ],
+    // No service band: an occasion is named by its own heading. One choir
+    // prints a single Men/Women band instead of one per voice.
+    [['WOMEN', 'voice']],
   )
   assert.deepEqual(
     layout.events.map((event) => [event.label, event.date]),
@@ -246,12 +318,74 @@ test('Extra Occasion adapts custom events and voice sections to the shared sheet
   )
   assert.deepEqual(
     layout.sections.map((section) => section.rows.map((row) => row.name)),
-    [[], ['Andao, Kimberly'], ['Bautista, Sarah']],
+    [['Andao, Kimberly', 'Bautista, Sarah']],
   )
   assert.equal(
     layout.pages.flat().some((block) => block.kind === 'sig-name'),
     false,
   )
+})
+
+test('a combined occasion prints each choir on its own page', () => {
+  const members = [
+    makeMember('aws-1', 'Sarah', 'Bautista'),
+    makeMember('pnk-1', 'Lyka', 'Dizon', { choir: 'pnk' }),
+  ]
+  const source: Suguan = {
+    ...suguan,
+    schedules: [
+      {
+        ...suguan.schedules[0],
+        assignments: members.map((member) => ({
+          memberId: member.id,
+          memberName: `${member.firstName} ${member.lastName}`,
+          voicePosition: member.voicePosition,
+          assignedAt: '',
+        })),
+      },
+    ],
+  }
+  const config = {
+    localeName: 'Sta. Monica',
+    pagsasanay: { enabled: false, label: 'Pagsasanay', date: '' },
+    pagtupad: { enabled: true, label: 'Pagtupad', date: '2026-10-12' },
+    showFooterSignatories: false,
+    organistaAssignments: {},
+  }
+  const adapted = buildExtraOccasionSheetSuguan(
+    source,
+    [{ id: 'soprano-1', name: 'Soprano', shortName: 'S', gender: 'female' }],
+    members,
+    config,
+  )
+
+  assert.deepEqual(
+    adapted.schedules.map((schedule) => [
+      schedule.scheduleLabel,
+      schedule.headingType,
+      schedule.pageBreakBefore === true,
+    ]),
+    [
+      ['AWS Choir', 'schedule', false],
+      ['WOMEN', 'voice', false],
+      ['PNK Choir', 'schedule', true],
+      ['WOMEN', 'voice', false],
+    ],
+  )
+
+  const layout = computeSuguanLayout(adapted, members, DEFAULT_DOC_FORMAT)
+  const pageLabels = layout.pages.map((page) =>
+    page
+      .filter(
+        (block): block is { kind: 'section-label'; sectionIndex: number } =>
+          block.kind === 'section-label',
+      )
+      .map((block) => layout.sections[block.sectionIndex].label),
+  )
+  assert.deepEqual(pageLabels, [
+    ['AWS Choir', 'WOMEN'],
+    ['PNK Choir', 'WOMEN'],
+  ])
 })
 
 test('extraOccasionRecordLabel reads back the Occasion name the user typed', () => {

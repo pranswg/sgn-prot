@@ -105,6 +105,8 @@ export async function createSuguanDocxBlob(
       align?: typeof AlignmentType[keyof typeof AlignmentType]
       size?: number
       compact?: boolean
+      /** Starts this cell's text on a fresh page (a combined occasion's choir). */
+      pageBreakBefore?: boolean
     } = {},
   ) =>
     new TableCell({
@@ -120,9 +122,10 @@ export async function createSuguanDocxBlob(
         ? { type: ShadingType.CLEAR, fill: options.fill }
         : undefined,
       children: text.split('\n').map(
-        (line) =>
+        (line, index) =>
           new Paragraph({
             alignment: options.align ?? AlignmentType.CENTER,
+            pageBreakBefore: index === 0 && options.pageBreakBefore === true,
             children: [
               new TextRun({
                 text: line,
@@ -181,6 +184,7 @@ export async function createSuguanDocxBlob(
         children: [
           makeCell('', columnWidths[0], {
             compact: isExtraOccasion,
+            pageBreakBefore: section.pageBreakBefore === true,
             fill:
               !isExtraOccasion ||
               section.headingType === 'schedule' ||

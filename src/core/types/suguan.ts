@@ -69,6 +69,12 @@ export interface SuguanScheduleSection {
   scheduleDate?: string
   description?: string
   headingType?: 'schedule' | 'service' | 'voice'
+  /**
+   * Force this section onto a fresh page. Only the Extra Occasion adapter sets
+   * it: a sheet that combines AWS and PNK singers separates the two choirs onto
+   * their own pages instead of mixing them.
+   */
+  pageBreakBefore?: boolean
   assignments: SuguanAssignment[]
 }
 

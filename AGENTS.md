@@ -183,6 +183,19 @@ push that sheet through the same renderers and the same geometry, from
 options bag and the record adapter: do not add occasion-only layout constants,
 and do not give any renderer a second occasion path.
 
+The occasion sheet's own section scheme lives in that adapter, not in a
+renderer. `buildExtraOccasionSections` bands every assignment by **choir** and
+then by **gender** — `WOMEN` then `MEN`, never by voice position — and
+`buildExtraOccasionSheetSuguan` turns each band into a section. One choir in
+play prints only its gender band; a **combined** roster (AWS + PNK singers on
+one occasion) prints an `AWS Choir` / `PNK Choir` band as well, and every choir
+after the first carries `pageBreakBefore` so the two are never mixed onto one
+page (the shared flow starts a new page in the preview and PDF, Word breaks the
+paragraph, Excel breaks below the previous row). The occasion sheet prints **no
+service band** — an occasion is named by its own heading, so `PAGSAMBA · 9:00 AM`
+is gone. `SuguanScheduleSection.pageBreakBefore` / `SuguanSheetSection.
+pageBreakBefore` exist for this and stay unset everywhere else.
+
 This rule exists because a real bug shipped: the PDF renderer was missing a
 `sig-gap` branch that the preview had, so signatures rode up over the table
 while the preview looked correct. Signature gap is `SIG_GAP_ROWS = 2.5` and

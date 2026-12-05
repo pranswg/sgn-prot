@@ -57,10 +57,11 @@ import { useSuguanStore } from '@/store/suguanStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useAssignmentPresetStore } from '@/store/assignmentPresetStore'
 import { buildMemberReferences, memberInitials } from '@/lib/memberDirectory'
+import { CHOIR_LABELS, choirOf, choirsPresent, pnkVoiceOptions } from '@/lib/choirs'
 import { membersBookedAtSameInstant } from './doubleBooking'
 import { MAX_WRITE_IN_ROWS, normalizeWriteInRows } from '@/lib/suguanUtils'
 import { cn } from '@/lib/utils'
-import type { Member } from '@/core/types/member'
+import type { Choir, Member } from '@/core/types/member'
 import type { SuguanAssignment, SuguanScheduleSection } from '@/core/types/suguan'
 import { MemberSelector } from './MemberSelector'
 import { DutyRolesPanel } from './DutyRolesPanel'
@@ -71,6 +72,15 @@ import { usePermissions } from '@/hooks/usePermissions'
 interface AssignmentWorkspaceProps {
   draft: SuguanDraft
   patch: (p: Partial<SuguanDraft>) => void
+  /**
+   * The roster the Available Members list draws from.
+   *
+   * A single-choir screen (the Choir Suguan builder) passes AWS only. The Extra
+   * Occasion makers pool BOTH choirs, so one occasion sheet can print AWS and
+   * PNK singers together; the workspace then shows a choir filter over the
+   * list, defaulting to AWS, and hides it again whenever the pool holds one
+   * choir.
+   */
   members: Member[]
   /** Id of the Suguan being edited, excluded from double-booking checks. */
   editingId?: string | null
@@ -304,6 +314,12 @@ export function AssignmentWorkspace({
 
   const [query, setQuery] = useState('')
   const [voiceFilter, setVoiceFilter] = useState('all')
+  /**
+   * Which choir the Available Members list offers. Only the Extra Occasion
+   * makers hand over both pools, so this filter is hidden everywhere else and
+   * an AWS-only roster behaves exactly as before.
+   */
+  const [choirFilter, setChoirFilter] = useState<Choir>('aws')
   const [presetId, setPresetId] = useState('')
   const [saveOpen, setSaveOpen] = useState(false)
   const [saveMode, setSaveMode] = useState<'new' | 'update'>('new')
@@ -354,6 +370,23 @@ export function AssignmentWorkspace({
     () => voices.filter((v) => groupGenders.includes(v.gender)),
     [voices, groupGenders],
   )
+  /**
+   * The choirs actually in the pool. Two or more means the officer can switch
+   * choirs; one means there is nothing to switch to, so no control is drawn.
+   */
+  const poolChoirs = useMemo(() => choirsPresent(members), [members])
+  const mixesChoirs = poolChoirs.length > 1
+  /**
+   * The voice chips for the chosen choir. PNK sings three voices, so offering
+   * the AWS tenors and basses beside them would only ever list nobody.
+   */
+  const voiceChoices = useMemo(
+    () =>
+      mixesChoirs && choirFilter === 'pnk'
+        ? pnkVoiceOptions(choirVoices)
+        : choirVoices,
+    [choirVoices, choirFilter, mixesChoirs],
+  )
   const assignments = useMemo<SuguanAssignment[]>(
     () => section?.assignments ?? [],
     [section],
@@ -401,6 +434,9 @@ export function AssignmentWorkspace({
     const q = query.trim().toLowerCase()
     return members
       .filter((m) => m.isActive)
+      // A single-choir pool is left alone; a pooled Extra Occasion roster is
+      // narrowed to the choir the filter names.
+      .filter((m) => !mixesChoirs || choirOf(m) === choirFilter)
       .filter((m) => groupGenders.includes(m.gender))
       .filter((m) => !assignedIds.has(m.id))
       .filter((m) => voiceFilter === 'all' || m.voicePosition === voiceFilter)
@@ -412,7 +448,16 @@ export function AssignmentWorkspace({
           : true,
       )
       .sort(compareMembers)
-  }, [members, groupGenders, assignedIds, voiceFilter, query, voices])
+  }, [
+    members,
+    groupGenders,
+    assignedIds,
+    voiceFilter,
+    query,
+    voices,
+    mixesChoirs,
+    choirFilter,
+  ])
 
   const assignedByVoice = useMemo(() => {
     const memberNames = new Map(
@@ -628,8 +673,9 @@ export function AssignmentWorkspace({
   const toggleVoice = (key: string) =>
     setOpenVoices((prev) => ({ ...prev, [key]: !(prev[key] ?? true) }))
 
-  /** The Add members window always opens with a fresh voice filter and query. */
+  /** The Add members window always opens with a fresh choir and voice filter. */
   const openAddMembers = () => {
+    setChoirFilter('aws')
     setVoiceFilter('all')
     setQuery('')
     setAddOpen(true)
@@ -1387,8 +1433,47 @@ export function AssignmentWorkspace({
                 )}
               />
             </div>
+            {/* Choir filter — only drawn when the pool really holds both
+                choirs, which today means an Extra Occasion that combines AWS
+                and PNK. AWS stays the default, so an existing occasion never
+                grows PNK names by itself. */}
+            {mixesChoirs && (
+              <div
+                role="group"
+                aria-label="Filter the available members by choir"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                <span className="text-[0.625rem] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                  Choir
+                </span>
+                {poolChoirs.map((choir) => (
+                  <button
+                    key={choir}
+                    type="button"
+                    aria-pressed={choirFilter === choir}
+                    onClick={() => {
+                      setChoirFilter(choir)
+                      setVoiceFilter('all')
+                    }}
+                    className={cn(
+                      'border px-2.5 py-1 font-semibold transition-colors',
+                      isOccasion
+                        ? 'rounded-md text-[11px]'
+                        : 'rounded-full text-[0.6875rem] font-medium',
+                      choirFilter === choir
+                        ? isOccasion
+                          ? 'border-primary/30 bg-accent text-accent-foreground'
+                          : 'border-transparent bg-brand-navy text-white'
+                        : 'border-border/60 bg-background text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {CHOIR_LABELS[choir]}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex flex-wrap gap-1.5">
-              {[{ id: 'all', name: 'All' }, ...choirVoices].map((v) => (
+              {[{ id: 'all', name: 'All' }, ...voiceChoices].map((v) => (
                 <button
                   key={v.id}
                   type="button"
@@ -1736,13 +1821,37 @@ export function AssignmentWorkspace({
                 className="h-10 bg-card pl-9"
               />
             </div>
+            {mixesChoirs && (
+              <Select
+                value={choirFilter}
+                onValueChange={(value) => {
+                  setChoirFilter(value as Choir)
+                  setVoiceFilter('all')
+                }}
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="h-10 w-full bg-card"
+                  aria-label="Filter by choir"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {poolChoirs.map((choir) => (
+                    <SelectItem key={choir} value={choir}>
+                      {CHOIR_LABELS[choir]} Choir
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <Select value={voiceFilter} onValueChange={setVoiceFilter}>
               <SelectTrigger size="sm" className="h-10 w-full bg-card">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All voices</SelectItem>
-                {choirVoices.map((v) => (
+                {voiceChoices.map((v) => (
                   <SelectItem key={v.id} value={v.id}>
                     {v.name}
                   </SelectItem>

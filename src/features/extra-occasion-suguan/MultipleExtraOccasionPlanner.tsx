@@ -24,7 +24,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useExportPreview } from '@/hooks/useExportPreview'
 import { useMemberStore } from '@/store/memberStore'
-import { membersOf } from '@/lib/choirs'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useSuguanStore } from '@/store/suguanStore'
 import { useExtraOccasionBatchStore } from '@/store/extraOccasionBatchStore'
@@ -103,8 +102,10 @@ export function MultipleExtraOccasionPlanner() {
   const createSuguan = useSuguanStore((s) => s.createSuguan)
   const updateSuguan = useSuguanStore((s) => s.updateSuguan)
   const deleteSuguan = useSuguanStore((s) => s.deleteSuguan)
-  const allMembers = useMemberStore((s) => s.members)
-  const members = useMemo(() => membersOf(allMembers, 'aws'), [allMembers])
+  // Both choirs, not AWS alone: an Extra Occasion may print AWS and PNK singers
+  // on one sheet, and the assignment workspace's choir filter is how the
+  // officer reaches the PNK pool.
+  const members = useMemberStore((s) => s.members)
   const allVoices = useSettingsStore((s) => s.allVoices)
   const allServiceTypes = useSettingsStore((s) => s.allServiceTypes)
   const localeName = useSettingsStore((s) => s.localeName)

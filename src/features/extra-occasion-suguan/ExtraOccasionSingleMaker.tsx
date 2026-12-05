@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useExportPreview } from '@/hooks/useExportPreview'
 import { useMemberStore } from '@/store/memberStore'
-import { membersOf } from '@/lib/choirs'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useSuguanStore } from '@/store/suguanStore'
 import { useNavStore } from '@/store/navStore'
@@ -74,8 +73,10 @@ export function ExtraOccasionSingleMaker() {
   const createSuguan = useSuguanStore((state) => state.createSuguan)
   const updateSuguan = useSuguanStore((state) => state.updateSuguan)
   const suguan = useSuguanStore((state) => state.suguan)
-  const allMembers = useMemberStore((state) => state.members)
-  const members = useMemo(() => membersOf(allMembers, 'aws'), [allMembers])
+  // Both choirs, not AWS alone: an Extra Occasion may print AWS and PNK singers
+  // on one sheet, and the assignment workspace's choir filter is how the
+  // officer reaches the PNK pool.
+  const members = useMemberStore((state) => state.members)
   const allVoices = useSettingsStore((state) => state.allVoices)
   const allServiceTypes = useSettingsStore((state) => state.allServiceTypes)
   const canAssignMembers = can('assign-members')

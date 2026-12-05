@@ -422,14 +422,21 @@ counts, pickers and the Members History archive all read one pool at a time.
 - **Each list numbers from M-001.** `buildMemberReferences` is positional, so
   each page hands it its own choir's roster; PNK starts at M-001 rather than
   continuing AWS's sequence.
-- **AWS-only pickers, except Koro Maker.** Every Choir Suguan, Organista Suguan,
-  and Extra Occasion surface reads `membersOf(members, 'aws')`; a PNK member must
-  never appear in an AWS assignment picker. Koro Maker is the deliberate
-  exception: a Koro table arranges AWS and PNK singers together, so its pool
-  (`availableMembers`, members plus trainees of both choirs) feeds the seats,
-  fill actions and exports, and only the Members panel's AWS/PNK switch (AWS by
-  default) scopes the list the user drags from. PNK has no Suguan sheet yet — it
-  waits on a reference layout, so do not invent one.
+- **AWS-only pickers, with two deliberate exceptions.** Choir Suguan and
+  Organist Suguan read `membersOf(members, 'aws')`; a PNK member must never
+  appear in an AWS assignment picker. Koro Maker is the first exception: a Koro
+  table arranges AWS and PNK singers together, so its pool (`availableMembers`,
+  members plus trainees of both choirs) feeds the seats, fill actions and
+  exports, and only the Members panel's AWS/PNK switch (AWS by default) scopes
+  the list the user drags from. The second is the **Extra Occasion** makers
+  (`ExtraOccasionSingleMaker`, `MultipleExtraOccasionPlanner`): they hand
+  `AssignmentWorkspace` both choirs so one occasion sheet can print AWS and PNK
+  singers together. PNK names are reachable only through the Available Members
+  **Choir filter** (`AWS` default, `PNK`), drawn only while the pool holds more
+  than one choir (`choirsPresent`), which is why the builder — an AWS-only pool
+  — still shows no choir control. The same pooled list feeds the exports, so a
+  PNK singer resolves to their full name on the sheet. PNK has no Choir Suguan
+  sheet yet — it waits on a reference layout, so do not invent one.
 - **PNK has three voices, chosen by name from Settings.** A PNK member is one of
   the configured **Soprano 1, Soprano 2, or Alto**; `pnkVoiceOptions`
   (`src/lib/choirs.ts`) matches those names case- and punctuation-insensitively

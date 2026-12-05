@@ -9,6 +9,7 @@ import type { Member, Trainee } from '@/core/types/member'
 import {
   CHOIR_LABELS,
   choirOf,
+  choirsPresent,
   membersOf,
   pnkVoiceOptions,
   pnkVoicePositionId,
@@ -78,6 +79,18 @@ test('each choir reads only its own trainees', () => {
     traineesOf(trainees, 'pnk').map((t) => t.id),
     ['t-pnk'],
   )
+})
+
+test('a pooled roster reports which choirs it holds, in CHOIRS order', () => {
+  // The Extra Occasion makers pool both choirs; the workspace only offers a
+  // choir filter when there is a real choice to make.
+  assert.deepEqual(
+    choirsPresent([member('pnk-1', 'pnk'), member('aws-1')]).sort(),
+    ['aws', 'pnk'],
+  )
+  assert.deepEqual(choirsPresent([member('pnk-1', 'pnk')]), ['pnk'])
+  assert.deepEqual(choirsPresent([member('aws-1'), member('legacy')]), ['aws'])
+  assert.deepEqual(choirsPresent([]), [])
 })
 
 test('the choir labels are the short names used in titles and filenames', () => {

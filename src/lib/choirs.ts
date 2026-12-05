@@ -54,6 +54,21 @@ export function traineesOf(
 }
 
 /**
+ * Which choirs a pooled roster actually holds, in `CHOIRS` order.
+ *
+ * The Extra Occasion makers are the one place that hands the assignment
+ * workspace both pools, so one occasion sheet can print AWS and PNK singers
+ * together. The workspace shows its choir filter only when this returns more
+ * than one choir, which keeps every single-choir screen unchanged.
+ */
+export function choirsPresent(
+  people: readonly { choir?: Choir }[],
+): Choir[] {
+  const found = new Set(people.map((person) => choirOf(person)))
+  return CHOIRS.filter((choir) => found.has(choir))
+}
+
+/**
  * The voices PNK may sing, in picker order. Settings owns the ids, names and
  * colours, so these are matched against the configured list by name.
  */

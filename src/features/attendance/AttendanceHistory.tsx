@@ -1,12 +1,9 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import {
   CalendarDays,
-  CheckCircle2,
-  Clock3,
   FileDown,
   FileText,
   MoreHorizontal,
-  Music2,
   Pencil,
   Plus,
   Search,
@@ -32,7 +29,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAttendanceStore, type AttendanceSheet } from '@/store/attendanceStore'
-import { useSettingsStore, type StoredVoice } from '@/store/settingsStore'
+import { useSettingsStore } from '@/store/settingsStore'
 import {
   dayOfMonthKey,
   daysBetween,
@@ -111,10 +108,6 @@ function shortDate(date: string): string {
   return `${formatWeekday(date).slice(0, 3)}, ${dayLabel(date)}`
 }
 
-function Dot() {
-  return <span className="size-[3px] rounded-full bg-muted-foreground/50" />
-}
-
 function ProgressBar({ percent, state }: { percent: number; state: SheetState }) {
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -127,39 +120,6 @@ function ProgressBar({ percent, state }: { percent: number; state: SheetState })
         )}
         style={{ width: `${percent}%` }}
       />
-    </div>
-  )
-}
-
-function KpiCard({
-  label,
-  value,
-  detail,
-  icon,
-  accent = false,
-}: {
-  label: string
-  value: string
-  detail: string
-  icon: ReactNode
-  accent?: boolean
-}) {
-  return (
-    <div
-      className={cn(
-        'rounded-xl border border-border/70 bg-card p-3.5',
-        accent &&
-          'border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card',
-      )}
-    >
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-        {icon}
-        {label}
-      </p>
-      <p className="mt-1.5 truncate text-2xl font-semibold leading-none tracking-tight tabular-nums">
-        {value}
-      </p>
-      <p className="mt-1 truncate text-xs text-muted-foreground">{detail}</p>
     </div>
   )
 }
@@ -389,36 +349,86 @@ export function AttendanceHistory({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <KpiCard
-          accent
-          label="Overall attendance"
-          value={`${overallPercent}%`}
-          detail={`${totals.marked} of ${totals.total} marks recorded`}
-          icon={<CheckCircle2 className="size-3.5" />}
-        />
-        <KpiCard
-          label="Sessions on record"
-          value={String(rows.length)}
-          detail={`${recentSessions} in the last 30 days`}
-          icon={<CalendarDays className="size-3.5" />}
-        />
-        <KpiCard
-          label="Needs marking"
-          value={String(needsMarking.length)}
-          detail={nextNeedsMarkingDetail}
-          icon={<Clock3 className="size-3.5" />}
-        />
-        <KpiCard
-          label="Most consistent voice"
-          value={voiceStats?.name ?? '—'}
-          detail={
-            voiceStats
+      {/* One summary strip instead of four KPI cards: the same figures, in a
+          single row on desktop and a compact stacked block on phones. */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border border-border/70 bg-card px-4 py-3.5">
+        <div className="flex items-center gap-3">
+          <div
+            className="relative size-11 shrink-0 rounded-full"
+            style={{
+              background: `conic-gradient(#059669 0 ${overallPercent}%, #e8eef6 ${overallPercent}% 100%)`,
+            }}
+          >
+            <span className="absolute inset-[6px] grid place-items-center rounded-full bg-card text-[10px] font-bold tabular-nums">
+              {overallPercent}%
+            </span>
+          </div>
+          <div>
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Overall attendance
+            </p>
+            <p className="text-lg font-semibold leading-tight tabular-nums">
+              {totals.marked}{' '}
+              <span className="text-xs font-medium text-muted-foreground">
+                of {totals.total} marks
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <span className="ml-auto inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-700 md:hidden">
+          {needsMarking.length} need marking
+        </span>
+
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted md:hidden">
+          <div
+            className="h-full rounded-full bg-emerald-500"
+            style={{ width: `${overallPercent}%` }}
+          />
+        </div>
+
+        <div className="flex w-full justify-between text-[11px] text-muted-foreground md:hidden">
+          <span>
+            {rows.length} sessions · {recentSessions} in last 30 days
+          </span>
+          <span>
+            {voiceStats ? `${voiceStats.name} · ${voiceStats.percent}%` : ''}
+          </span>
+        </div>
+
+        <div className="hidden h-9 w-px bg-border/70 md:block" />
+        <div className="hidden md:block">
+          <p className="text-sm font-semibold tabular-nums">
+            {rows.length} sessions
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {recentSessions} in the last 30 days
+          </p>
+        </div>
+        <div className="hidden h-9 w-px bg-border/70 md:block" />
+        <div className="hidden md:block">
+          <p className="text-sm font-semibold text-amber-700">
+            {needsMarking.length} need{needsMarking.length === 1 ? 's' : ''}{' '}
+            marking
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {nextNeedsMarkingDetail}
+          </p>
+        </div>
+        <div className="hidden h-9 w-px bg-border/70 md:block" />
+        <div className="hidden md:block">
+          <p className="text-sm">
+            <span className="font-semibold">
+              {voiceStats?.name ?? '—'}
+            </span>{' '}
+            <span className="text-muted-foreground">most consistent voice</span>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {voiceStats
               ? `${voiceStats.percent}% average across sessions`
-              : 'No voice-split sessions yet'
-          }
-          icon={<Music2 className="size-3.5" />}
-        />
+              : 'No voice-split sessions yet'}
+          </p>
+        </div>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-border/70 bg-card shadow-[0_2px_8px_rgba(15,23,42,0.05)]">
@@ -466,7 +476,6 @@ export function AttendanceHistory({
               <SheetRow
                 key={row.sheet.id}
                 row={row}
-                voices={voices}
                 canEditMembers={canEditMembers}
                 onOpen={onOpen}
                 onExport={handleExportFromHistory}
@@ -479,7 +488,7 @@ export function AttendanceHistory({
 
         <div className="flex items-center gap-2 border-t border-border/70 px-4 py-2.5 text-xs text-muted-foreground">
           Showing {filteredRows.length} of {rows.length} sessions
-          <span className="ml-auto">Rows open the marking workspace</span>
+          <span className="ml-auto">Select a row to open</span>
         </div>
       </div>
 
@@ -518,7 +527,6 @@ export function AttendanceHistory({
 
 function SheetRow({
   row,
-  voices,
   canEditMembers,
   onOpen,
   onExport,
@@ -526,7 +534,6 @@ function SheetRow({
   onEdit,
 }: {
   row: LibraryRow
-  voices: StoredVoice[]
   canEditMembers: boolean
   onOpen: (id: string) => void
   onExport: (sheet: AttendanceSheet, format: 'pdf' | 'word') => void
@@ -535,14 +542,31 @@ function SheetRow({
 }) {
   const { sheet, progress, rosterSize } = row
   const status = STATUS_META[progress.state]
-  const shownDates = sheet.dates.slice(0, 2)
-  const extraDates = sheet.dates.length - shownDates.length
-  const voiceNames = sheet.voiceIds.map(
-    (id) => voices.find((voice) => voice.id === id)?.name ?? id,
-  )
+  const firstDate = sheet.dates[0] ?? ''
+  const lastDate = sheet.dates[sheet.dates.length - 1] ?? ''
+  const dateRange =
+    sheet.dates.length > 1 && lastDate !== firstDate
+      ? `${shortDate(firstDate)} – ${shortDate(lastDate)}`
+      : shortDate(firstDate)
+  const scope = sheet.groupByVoice
+    ? `${sheet.voiceIds.length} voice${sheet.voiceIds.length === 1 ? '' : 's'}`
+    : 'All voices'
+  const exportedLabel = sheet.lastExportedAt
+    ? formatPHTDateTime(new Date(sheet.lastExportedAt), {
+        month: 'short',
+        day: 'numeric',
+      })
+    : null
+  const marksLabel =
+    progress.state === 'complete' && exportedLabel
+      ? `exported ${exportedLabel}`
+      : `${progress.marked} / ${progress.total} marks`
 
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-3 px-4 py-4 transition-colors hover:bg-muted/30 md:grid-cols-[auto_minmax(0,1fr)_11rem_10rem_auto] md:items-center md:gap-4">
+    <li
+      onClick={() => onOpen(sheet.id)}
+      className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 px-4 py-3.5 transition-colors hover:bg-muted/30 md:grid-cols-[auto_minmax(0,1fr)_11rem_auto_auto] md:gap-4"
+    >
       <span
         className={cn(
           'grid size-9 place-items-center rounded-lg',
@@ -555,102 +579,65 @@ function SheetRow({
       </span>
 
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onOpen(sheet.id)}
-            className="truncate text-left text-sm font-semibold tracking-tight underline-offset-4 hover:text-primary hover:underline"
-          >
-            {sheet.title}
-          </button>
-          <span
-            className={cn(
-              'rounded-full px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide',
-              sheet.choir === 'aws'
-                ? 'bg-primary/10 text-primary'
-                : 'bg-rose-100 text-rose-700',
-            )}
-          >
-            {sheet.choir === 'aws' ? 'AWS' : 'PNK'}
-          </span>
-        </div>
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <span>
-            {sheet.dates.length} {sheet.dates.length === 1 ? 'date' : 'dates'}
-          </span>
-          <Dot />
-          <span>{rosterSize} members</span>
-          <Dot />
-          <span>
-            {sheet.groupByVoice
-              ? `${voiceNames.length} voice${voiceNames.length === 1 ? '' : 's'}`
-              : 'All members'}
-          </span>
-          <Dot />
-          <span>
-            created{' '}
-            {formatPHTDateTime(new Date(sheet.createdAt), {
-              month: 'short',
-              day: 'numeric',
-            })}
-          </span>
-          {sheet.lastExportedAt && (
-            <>
-              <Dot />
-              <span className="text-emerald-700">
-                exported{' '}
-                {formatPHTDateTime(new Date(sheet.lastExportedAt), {
-                  month: 'short',
-                  day: 'numeric',
-                })}
-              </span>
-            </>
-          )}
+        <button
+          type="button"
+          onClick={() => onOpen(sheet.id)}
+          className="block max-w-full truncate text-left text-sm font-semibold tracking-tight underline-offset-4 hover:text-primary hover:underline"
+        >
+          {sheet.title}
+        </button>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+          {dateRange} · {sheet.dates.length}{' '}
+          {sheet.dates.length === 1 ? 'date' : 'dates'} · {rosterSize} members
+          {' · '}
+          {scope}
         </p>
       </div>
 
-      <div className="col-span-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground md:col-span-1 md:flex-col md:gap-1">
-        {shownDates.map((date) => (
-          <span key={date} className="flex items-center gap-1.5">
-            <Clock3 className="size-3 shrink-0" />
-            <span className="truncate">{shortDate(date)}</span>
-            <span className="tabular-nums text-[11px] text-muted-foreground/80">
-              {progress.dateCounts[date] ?? 0}/{rosterSize}
-            </span>
-          </span>
-        ))}
-        {extraDates > 0 && (
-          <span className="text-[11px] text-muted-foreground/80">
-            +{extraDates} more date{extraDates === 1 ? '' : 's'}
-          </span>
-        )}
-      </div>
-
-      <div className="col-span-2 md:col-span-1">
+      <div className="hidden md:block">
         <ProgressBar percent={progress.percent} state={progress.state} />
         <div className="mt-1.5 flex items-baseline justify-between gap-2 text-xs">
           <span className="font-semibold tabular-nums text-foreground">
-            {rosterSize === 0 ? 'No active members' : `${progress.percent}% present`}
+            {rosterSize === 0
+              ? 'No active members'
+              : `${progress.percent}% marked`}
           </span>
           <span className="tabular-nums text-muted-foreground">
-            {progress.marked} / {progress.total} marks
+            {marksLabel}
           </span>
         </div>
       </div>
 
-      <div className="col-span-2 flex items-center gap-2 md:col-span-1 md:justify-end">
-        <span
+      <div className="text-right md:hidden">
+        <p className="text-base font-bold leading-tight tabular-nums">
+          {progress.percent}%
+        </p>
+        <p
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold',
-            status.className,
+            'text-[11px] font-semibold',
+            progress.state === 'complete'
+              ? 'text-emerald-700'
+              : 'text-amber-700',
           )}
         >
-          <span className={cn('size-1.5 rounded-full', status.dotClassName)} />
-          {status.label}
-        </span>
-        <Button size="sm" variant="outline" onClick={() => onOpen(sheet.id)}>
-          Open
-        </Button>
+          ● {status.label}
+        </p>
+      </div>
+
+      <span
+        className={cn(
+          'hidden items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold md:inline-flex',
+          status.className,
+        )}
+      >
+        <span className={cn('size-1.5 rounded-full', status.dotClassName)} />
+        {status.label}
+      </span>
+
+      <div
+        className="justify-self-end"
+        onClick={(event) => event.stopPropagation()}
+      >
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label="More actions">

@@ -1,28 +1,16 @@
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Check,
   ChevronDown,
-  Clock3,
   Download,
   FileDown,
   FileText,
+  MoreHorizontal,
   Pencil,
   Search,
-  UserMinus,
-  Users,
-  type LucideIcon,
 } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
-import { MobileDirectoryHeader } from '@/components/MobileDirectoryHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -43,8 +31,6 @@ import { useAttendanceStore, pruneAttendancePresent } from '@/store/attendanceSt
 import {
   compareDateKeys,
   dayOfMonthKey,
-  formatDateKey,
-  formatPHTDateTime,
   formatWeekday,
   monthShortKey,
   todayPHT,
@@ -125,12 +111,15 @@ function MarkButton({
   disabled,
   label,
   onToggle,
+  size = 'md',
 }: {
   present: boolean
   future: boolean
   disabled: boolean
   label: string
   onToggle: () => void
+  /** `lg` is the phone row target: a 44px circle is tappable one-handed. */
+  size?: 'md' | 'lg'
 }) {
   return (
     <button
@@ -141,7 +130,8 @@ function MarkButton({
       disabled={disabled}
       onClick={onToggle}
       className={cn(
-        'mx-auto grid size-7 place-items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+        'mx-auto grid place-items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+        size === 'lg' ? 'size-11' : 'size-7',
         present && 'border-emerald-600 bg-emerald-600 text-white shadow-sm',
         !present &&
           future &&
@@ -153,7 +143,10 @@ function MarkButton({
       )}
     >
       {present ? (
-        <Check className="size-4" strokeWidth={3} />
+        <Check
+          className={size === 'lg' ? 'size-5' : 'size-4'}
+          strokeWidth={3}
+        />
       ) : future ? (
         <span className="h-0.5 w-2 rounded-full bg-current" />
       ) : null}
@@ -216,61 +209,22 @@ function MemberAvatar({
 }: {
   member: Member
   index: number
-  size?: 'md' | 'xs'
+  size?: 'md' | 'xs' | 'lg'
 }) {
   return (
     <span
       className={cn(
         'grid shrink-0 place-items-center rounded-full font-bold',
-        size === 'xs' ? 'size-5 text-[9px]' : 'size-7 text-[10px]',
+        size === 'xs'
+          ? 'size-5 text-[9px]'
+          : size === 'lg'
+            ? 'size-9 text-xs'
+            : 'size-7 text-[10px]',
         AVATAR_TONES[index % AVATAR_TONES.length] ?? '',
       )}
     >
       {initialsOf(member)}
     </span>
-  )
-}
-
-/** One of the desktop summary cards: icon, figure, and its caption. */
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  unit,
-  hint,
-  valueSize = 'lg',
-}: {
-  icon: LucideIcon
-  label: string
-  value: ReactNode
-  unit?: string
-  hint: string
-  valueSize?: 'lg' | 'sm'
-}) {
-  return (
-    <div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-card p-3">
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
-        <Icon className="size-4" />
-      </span>
-      <div className="min-w-0">
-        <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
-        <p
-          className={cn(
-            'font-semibold leading-tight',
-            valueSize === 'lg' ? 'text-lg tabular-nums' : 'truncate text-sm',
-          )}
-        >
-          {value}
-          {unit ? (
-            <span className="text-xs font-medium text-muted-foreground">
-              {' '}
-              {unit}
-            </span>
-          ) : null}
-        </p>
-        <p className="truncate text-[11px] text-muted-foreground">{hint}</p>
-      </div>
-    </div>
   )
 }
 
@@ -637,43 +591,72 @@ export function AttendanceRecordView({
   if (isMobile) {
     return (
       <section className="flex flex-col gap-3 pb-24">
+        {/* One app bar: back, title, save state, and the sheet menu. The
+            separate directory header and stat-card row that used to sit
+            above the roster are gone. */}
         <div className="flex items-center gap-2">
-          {backButton}
-          <span className="ml-auto">{saveState}</span>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="-ml-1.5"
+            onClick={handleClose}
+            aria-label="Back to attendance"
+          >
+            <ArrowLeft className="size-5" />
+          </Button>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-base font-semibold tracking-tight">
+              {sheet.title}
+            </h2>
+            <p className="truncate text-xs text-muted-foreground">
+              {CHOIR_LABELS[choir]} · {roster.length} members ·{' '}
+              {sheet.dates.length} dates
+            </p>
+          </div>
+          {saveState}
+          {onEdit && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="More actions"
+                >
+                  <MoreHorizontal className="size-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem onClick={onEdit}>
+                  <Pencil className="mr-2 size-4" />
+                  Edit sheet
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
 
-        <MobileDirectoryHeader
-          title={sheet.title}
-          description={`${CHOIR_LABELS[choir]} · ${roster.length} members`}
-          onOpenMenu={() => {
-            // no-op; the mobile drawer is opened from the shell hamburger
+        <div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-card px-3.5 py-2.5 text-xs text-muted-foreground">
+          <span className="shrink-0">
+            <b className="text-foreground">{focusCount} present</b> ·{' '}
+            {absentMembers.length} absent
+          </span>
+          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+            <span
+              className="block h-full rounded-full bg-emerald-500"
+              style={{ width: `${focusPercent}%` }}
+            />
+          </span>
+          <span className="shrink-0 font-semibold tabular-nums text-foreground">
+            {focusPercent}%
+          </span>
+        </div>
+
+        <div
+          className="grid gap-1.5"
+          style={{
+            gridTemplateColumns: `repeat(${Math.min(sheet.dates.length, 4)}, minmax(0, 1fr))`,
           }}
-        />
-
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { label: 'Present', value: `${focusCount}`, hint: `of ${roster.length}` },
-            { label: 'Absent', value: `${absentMembers.length}`, hint: formatWeekday(focusDate).slice(0, 3) },
-            { label: 'Rate', value: `${focusPercent}%`, hint: 'this date' },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-xl border border-border/70 bg-card px-2.5 py-2"
-            >
-              <p className="text-[9px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                {stat.label}
-              </p>
-              <p className="text-lg font-semibold leading-tight tabular-nums">
-                {stat.value}
-              </p>
-              <p className="truncate text-[10px] text-muted-foreground">
-                {stat.hint}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
+        >
           {sheet.dates.map((date) => {
             const count = progress.dateCounts[date] ?? 0
             const active = date === focusDate
@@ -684,7 +667,7 @@ export function AttendanceRecordView({
                 aria-pressed={active}
                 onClick={() => setFocusDate(date)}
                 className={cn(
-                  'min-w-16 flex-1 rounded-lg border px-2 py-1.5 text-center',
+                  'rounded-xl border px-1 py-2 text-center',
                   active
                     ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border/70 bg-card text-foreground',
@@ -692,7 +675,7 @@ export function AttendanceRecordView({
               >
                 <span
                   className={cn(
-                    'block text-[9px] font-medium',
+                    'block text-[10px] font-semibold uppercase tracking-wide',
                     active
                       ? 'text-primary-foreground/75'
                       : 'text-muted-foreground',
@@ -700,12 +683,12 @@ export function AttendanceRecordView({
                 >
                   {formatWeekday(date).slice(0, 3)}
                 </span>
-                <span className="block text-[11px] font-semibold">
+                <span className="block text-[13px] font-semibold leading-tight">
                   {dayLabel(date)}
                 </span>
                 <span
                   className={cn(
-                    'mt-0.5 block text-[9px] tabular-nums',
+                    'mt-0.5 block text-[10px] tabular-nums',
                     active
                       ? 'text-primary-foreground/75'
                       : 'text-muted-foreground/80',
@@ -726,6 +709,20 @@ export function AttendanceRecordView({
               label="Absent"
               onToggle={() => setOnlyAbsent((value) => !value)}
             />
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-b border-border/70 px-3 py-2 text-xs text-muted-foreground">
+            <span>
+              Showing {visibleCount} of {roster.length} members
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!canEditMembers}
+              onClick={markAllForFocus}
+            >
+              Mark all present
+            </Button>
           </div>
 
           {visibleSections.length === 0 ? (
@@ -751,19 +748,47 @@ export function AttendanceRecordView({
                     return (
                       <div
                         key={member.id}
-                        className="flex items-center gap-2.5 border-b border-border/60 px-3 py-2 last:border-b-0"
+                        onClick={() => {
+                          if (canEditMembers) toggle(key, focusDate, !present)
+                        }}
+                        className={cn(
+                          'flex min-h-14 items-center gap-3 border-b border-border/60 px-3 py-2.5 last:border-b-0',
+                          canEditMembers && 'cursor-pointer active:bg-muted/40',
+                        )}
                       >
-                        <MemberAvatar member={member} index={index} />
-                        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">
-                          {formatAttendanceName(member, sheet.lastNameFirst)}
+                        <MemberAvatar member={member} index={index} size="lg" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold">
+                            {formatAttendanceName(member, sheet.lastNameFirst)}
+                          </span>
+                          <span className="block truncate text-[11px] text-muted-foreground">
+                            {voicesById.get(member.voicePosition) ??
+                              'No voice set'}
+                          </span>
                         </span>
-                        <MarkButton
-                          present={present}
-                          future={focusIsFuture}
-                          disabled={!canEditMembers}
-                          label={`${formatAttendanceName(member, sheet.lastNameFirst)} on ${shortDate(focusDate)}`}
-                          onToggle={() => toggle(key, focusDate, !present)}
-                        />
+                        <span
+                          className={cn(
+                            'shrink-0 text-[11px] font-semibold',
+                            present
+                              ? 'text-emerald-600'
+                              : 'text-muted-foreground',
+                          )}
+                        >
+                          {present ? 'Present' : 'Absent'}
+                        </span>
+                        <span
+                          className="shrink-0"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <MarkButton
+                            present={present}
+                            future={focusIsFuture}
+                            disabled={!canEditMembers}
+                            label={`${formatAttendanceName(member, sheet.lastNameFirst)} on ${shortDate(focusDate)}`}
+                            onToggle={() => toggle(key, focusDate, !present)}
+                            size="lg"
+                          />
+                        </span>
                       </div>
                     )
                   })}
@@ -774,27 +799,24 @@ export function AttendanceRecordView({
         </div>
 
         <div className="sticky bottom-2 z-20 flex items-center gap-2 rounded-xl border border-border/70 bg-card/95 p-2 shadow-lg backdrop-blur">
-          {onEdit && (
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Edit attendance sheet"
-              onClick={onEdit}
-            >
-              <Pencil className="size-4" />
-            </Button>
-          )}
           <Button
             className="flex-1"
             disabled={!canEditMembers || !dirty || saving}
             onClick={() => void handleSave()}
           >
             <Check className="size-4" />
-            {saving
-              ? 'Saving…'
-              : dirty
-                ? `Save ${changes} change${changes === 1 ? '' : 's'}`
-                : 'Saved'}
+            {saving ? (
+              'Saving…'
+            ) : dirty ? (
+              <>
+                Save changes
+                <span className="font-medium text-primary-foreground/70">
+                  · {changes}
+                </span>
+              </>
+            ) : (
+              'Saved'
+            )}
           </Button>
           {exportMenu}
         </div>
@@ -835,63 +857,40 @@ export function AttendanceRecordView({
         }
       />
 
-      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-        <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-card p-3">
-          <div
-            className="relative size-11 shrink-0 rounded-full"
-            style={{
-              background: `conic-gradient(#059669 0 ${progress.percent}%, #e8eef6 ${progress.percent}% 100%)`,
-            }}
-          >
-            <span className="absolute inset-[7px] grid place-items-center rounded-full bg-card text-[10px] font-bold tabular-nums">
-              {progress.percent}%
-            </span>
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-muted-foreground">
-              Overall attendance
-            </p>
-            <p className="text-lg font-semibold leading-tight tabular-nums">
-              {progress.marked}{' '}
-              <span className="text-xs font-medium text-muted-foreground">
-                / {progress.total} marks
-              </span>
-            </p>
-            <p className="truncate text-[11px] text-muted-foreground">
-              {unmarkedDateCount === 0
-                ? 'Every date has marks'
-                : `${unmarkedDateCount} date${unmarkedDateCount === 1 ? '' : 's'} not marked`}
-            </p>
-          </div>
-        </div>
-
-        <StatCard
-          icon={Users}
-          label={`Present · ${formatWeekday(focusDate).slice(0, 3)}`}
-          value={focusCount}
-          unit={`of ${roster.length}`}
-          hint={formatDateKey(focusDate)}
-        />
-
-        <StatCard
-          icon={UserMinus}
-          label={`Absent · ${formatWeekday(focusDate).slice(0, 3)}`}
-          value={absentMembers.length}
-          hint={`of ${roster.length} members`}
-        />
-
-        <StatCard
-          icon={Clock3}
-          label="Last saved"
-          value={formatPHTDateTime(new Date(sheet.updatedAt), {
-            month: 'short',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-          })}
-          hint={sheet.createdBy ? `by ${sheet.createdBy}` : 'No author recorded'}
-          valueSize="sm"
-        />
+      {/* One-line summary instead of four stat cards: focused-date counts,
+          a thin progress bar, and the overall figure. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border/70 bg-card px-4 py-3 text-xs text-muted-foreground">
+        <span>
+          <b className="text-foreground">{focusCount} present</b> ·{' '}
+          {absentMembers.length} absent · {roster.length - focusCount} unmarked
+          on {shortDate(focusDate)}
+        </span>
+        <span className="h-1.5 min-w-24 flex-1 overflow-hidden rounded-full bg-muted">
+          <span
+            className="block h-full rounded-full bg-emerald-500"
+            style={{ width: `${focusPercent}%` }}
+          />
+        </span>
+        <span>
+          <b className="text-foreground">{focusPercent}%</b> this date
+        </span>
+        <span className="hidden text-muted-foreground/50 lg:inline">|</span>
+        <span>
+          <b className="text-foreground">
+            {progress.marked} / {progress.total}
+          </b>{' '}
+          overall ({progress.percent}%)
+        </span>
+        {unmarkedDateCount > 0 ? (
+          <span className="font-medium text-amber-700">
+            {unmarkedDateCount} date{unmarkedDateCount === 1 ? '' : 's'} not
+            marked
+          </span>
+        ) : (
+          <span className="font-medium text-emerald-700">
+            Every date has marks
+          </span>
+        )}
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
@@ -1242,30 +1241,6 @@ export function AttendanceRecordView({
             </div>
           </div>
 
-          <div className="rounded-xl border border-border/70 bg-card px-3.5 py-3">
-            <h3 className="text-xs font-semibold">Export</h3>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Prints this session's blank sheet for signing.
-            </p>
-            <div className="mt-2.5 flex gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                className="flex-1"
-                onClick={() => handleExport('pdf')}
-              >
-                PDF
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="flex-1"
-                onClick={() => handleExport('word')}
-              >
-                Word
-              </Button>
-            </div>
-          </div>
         </aside>
       </div>
 

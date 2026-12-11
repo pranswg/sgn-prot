@@ -148,7 +148,13 @@ export const EMPTY_DIRECTORY_FILTERS: MemberDirectoryFilters = {
  * mount. Kept alongside the filter type so the dashboard and the directory
  * share one vocabulary rather than two overlapping unions.
  */
-export type DirectoryStartView = 'all' | 'active' | 'female' | 'male'
+export type DirectoryStartView =
+  | 'all'
+  | 'active'
+  | 'female'
+  | 'male'
+  /** A single voice tile on the dashboard: `voice:<voiceId>`. */
+  | `voice:${string}`
 
 /** Resolve a dashboard KPI view into the directory filters it implies. */
 export function filtersForStartView(view: DirectoryStartView): MemberDirectoryFilters {
@@ -157,6 +163,9 @@ export function filtersForStartView(view: DirectoryStartView): MemberDirectoryFi
   }
   if (view === 'female' || view === 'male') {
     return { ...EMPTY_DIRECTORY_FILTERS, gender: view }
+  }
+  if (view.startsWith('voice:')) {
+    return { ...EMPTY_DIRECTORY_FILTERS, voices: [view.slice('voice:'.length)] }
   }
   return EMPTY_DIRECTORY_FILTERS
 }

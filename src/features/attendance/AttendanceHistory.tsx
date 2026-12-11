@@ -50,6 +50,15 @@ import { attendanceExportDocumentName } from '@/lib/exportNaming'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import {
+  PageSizeControl,
+  SectionPaginator,
+} from '@/features/master-list/SectionPaginator'
+import {
+  paginate,
+  DEFAULT_MEMBER_PAGE_SIZE,
+  type MemberPageSize,
+} from '@/lib/memberDirectory'
+import {
   attendancePersonKey,
   computeSheetProgress,
   percentOf,
@@ -138,6 +147,9 @@ export function AttendanceHistory({
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<LibraryFilter>('all')
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] =
+    useState<MemberPageSize>(DEFAULT_MEMBER_PAGE_SIZE)
   const { exportPreview, requestExport } = useExportPreview()
 
   const choirSheets = useMemo(
@@ -168,15 +180,6 @@ export function AttendanceHistory({
 
   const needsMarking = rows.filter((row) => row.progress.state !== 'complete')
   const exportedCount = rows.filter((row) => row.sheet.lastExportedAt).length
-
-  const totals = rows.reduce(
-    (acc, row) => ({
-      marked: acc.marked + row.progress.marked,
-      total: acc.total + row.progress.total,
-    }),
-    { marked: 0, total: 0 },
-  )
-  const overallPercent = percentOf(totals.marked, totals.total)
 
   const recentSessions = choirSheets.filter((sheet) => {
     const age = daysBetween(toDateKeyFromInstant(new Date(sheet.createdAt)), todayPHT())
@@ -244,6 +247,14 @@ export function AttendanceHistory({
       return haystack.includes(needle)
     })
   }, [rows, query, filter, voices])
+
+  // Same paginator the Master List uses, so paging reads the same everywhere.
+  // `paginate` clamps the page, so a filter that shrinks the list under the
+  // user lands on the last valid page instead of a blank one.
+  const paginatedRows = useMemo(
+    () => paginate(filteredRows, page, pageSize),
+    [filteredRows, page, pageSize],
+  )
 
   const handleExportFromHistory = (
     sheet: AttendanceSheet,
@@ -349,54 +360,27 @@ export function AttendanceHistory({
         )}
       </div>
 
-      {/* One summary strip instead of four KPI cards: the same figures, in a
-          single row on desktop and a compact stacked block on phones. */}
+      {/* Summary strip: session count, what still needs marking, and the
+          most consistent voice. No overall-attendance figure. */}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border border-border/70 bg-card px-4 py-3.5">
-        <div className="flex items-center gap-3">
-          <div
-            className="relative size-11 shrink-0 rounded-full"
-            style={{
-              background: `conic-gradient(#059669 0 ${overallPercent}%, #e8eef6 ${overallPercent}% 100%)`,
-            }}
-          >
-            <span className="absolute inset-[6px] grid place-items-center rounded-full bg-card text-[10px] font-bold tabular-nums">
-              {overallPercent}%
-            </span>
-          </div>
-          <div>
-            <p className="text-[11px] font-medium text-muted-foreground">
-              Overall attendance
-            </p>
-            <p className="text-lg font-semibold leading-tight tabular-nums">
-              {totals.marked}{' '}
-              <span className="text-xs font-medium text-muted-foreground">
-                of {totals.total} marks
-              </span>
-            </p>
-          </div>
+        <div className="md:hidden">
+          <p className="text-base font-semibold leading-tight tabular-nums">
+            {rows.length} sessions
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            {recentSessions} in the last 30 days
+          </p>
         </div>
 
         <span className="ml-auto inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-700 md:hidden">
           {needsMarking.length} need marking
         </span>
 
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted md:hidden">
-          <div
-            className="h-full rounded-full bg-emerald-500"
-            style={{ width: `${overallPercent}%` }}
-          />
+        <div className="w-full text-[11px] text-muted-foreground md:hidden">
+          {voiceStats
+            ? `${voiceStats.name} most consistent · ${voiceStats.percent}% average`
+            : 'No voice-split sessions yet'}
         </div>
-
-        <div className="flex w-full justify-between text-[11px] text-muted-foreground md:hidden">
-          <span>
-            {rows.length} sessions · {recentSessions} in last 30 days
-          </span>
-          <span>
-            {voiceStats ? `${voiceStats.name} · ${voiceStats.percent}%` : ''}
-          </span>
-        </div>
-
-        <div className="hidden h-9 w-px bg-border/70 md:block" />
         <div className="hidden md:block">
           <p className="text-sm font-semibold tabular-nums">
             {rows.length} sessions
@@ -437,7 +421,10 @@ export function AttendanceHistory({
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value)
+                setPage(1)
+              }}
               placeholder="Search sessions, dates, voices…"
               aria-label="Search attendance sessions"
               className="h-9 pl-8 text-sm"
@@ -449,7 +436,10 @@ export function AttendanceHistory({
                 key={entry.key}
                 type="button"
                 aria-pressed={filter === entry.key}
-                onClick={() => setFilter(entry.key)}
+                onClick={() => {
+                  setFilter(entry.key)
+                  setPage(1)
+                }}
                 className={cn(
                   'rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
                   filter === entry.key
@@ -472,7 +462,7 @@ export function AttendanceHistory({
           </p>
         ) : (
           <ul className="divide-y divide-border/70">
-            {filteredRows.map((row) => (
+            {paginatedRows.items.map((row) => (
               <SheetRow
                 key={row.sheet.id}
                 row={row}
@@ -486,9 +476,23 @@ export function AttendanceHistory({
           </ul>
         )}
 
-        <div className="flex items-center gap-2 border-t border-border/70 px-4 py-2.5 text-xs text-muted-foreground">
-          Showing {filteredRows.length} of {rows.length} sessions
-          <span className="ml-auto">Select a row to open</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/70 px-4 py-2">
+          <span className="hidden text-xs text-muted-foreground xl:inline">
+            Select a row to open
+          </span>
+          <PageSizeControl
+            value={pageSize}
+            onChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+          />
+          <SectionPaginator
+            label="sessions"
+            page={paginatedRows}
+            onPageChange={setPage}
+            className="ml-auto border-t-0 px-0 py-0"
+          />
         </div>
       </div>
 

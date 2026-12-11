@@ -30,16 +30,51 @@ interface ChoirStat {
   desktopOnly?: boolean
 }
 
+/** Column counts for the per-voice row, keyed by how many voices are configured. */
+const VOICE_GRID_COLS: Record<number, string> = {
+  1: 'sm:grid-cols-1',
+  2: 'sm:grid-cols-2',
+  3: 'sm:grid-cols-3',
+  4: 'sm:grid-cols-4',
+  5: 'sm:grid-cols-5',
+  6: 'sm:grid-cols-6',
+  7: 'sm:grid-cols-7',
+  8: 'sm:grid-cols-8',
+  9: 'sm:grid-cols-9',
+  10: 'sm:grid-cols-10',
+}
+
 /** One choir band of the summary panel: counts inline, one link into its Master List. */
 function ChoirSummary({
   title,
   stats,
+  voiceStats,
   onOpen,
 }: {
   title: string
   stats: ChoirStat[]
+  /** Per-voice counts, rendered as a second row under the primary tiles. */
+  voiceStats?: ChoirStat[]
   onOpen: () => void
 }) {
+  const renderStat = (stat: ChoirStat) => (
+    <button
+      key={stat.label}
+      type="button"
+      onClick={stat.go}
+      className={cn(
+        'pressable flex flex-col items-start gap-1 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transform-none sm:px-5',
+        stat.desktopOnly && 'hidden sm:flex',
+      )}
+    >
+      <span className="text-xl font-semibold leading-none tabular-nums sm:text-2xl">
+        {stat.value}
+      </span>
+      <span className="text-[0.6875rem] text-muted-foreground sm:text-xs">
+        {stat.label}
+      </span>
+    </button>
+  )
   return (
     <section>
       <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-brand-teal-soft/35 px-4 py-2.5 sm:px-5">
@@ -62,25 +97,18 @@ function ChoirSummary({
           stats.length > 3 ? 'sm:grid-cols-5' : 'sm:grid-cols-3',
         )}
       >
-        {stats.map((stat) => (
-          <button
-            key={stat.label}
-            type="button"
-            onClick={stat.go}
-            className={cn(
-              'pressable flex flex-col items-start gap-1 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transform-none sm:px-5',
-              stat.desktopOnly && 'hidden sm:flex',
-            )}
-          >
-            <span className="text-xl font-semibold leading-none tabular-nums sm:text-2xl">
-              {stat.value}
-            </span>
-            <span className="text-[0.6875rem] text-muted-foreground sm:text-xs">
-              {stat.label}
-            </span>
-          </button>
-        ))}
+        {stats.map(renderStat)}
       </div>
+      {voiceStats && voiceStats.length > 0 && (
+        <div
+          className={cn(
+            'grid grid-cols-3 divide-x divide-border/60 border-t border-border/60',
+            VOICE_GRID_COLS[voiceStats.length] ?? 'sm:grid-cols-6',
+          )}
+        >
+          {voiceStats.map(renderStat)}
+        </div>
+      )}
     </section>
   )
 }
@@ -186,6 +214,7 @@ export function DashboardPage() {
   const allTrainees = useMemberStore((s) => s.trainees)
   const suguan = useSuguanStore((s) => s.suguan)
   const allServiceTypes = useSettingsStore((s) => s.allServiceTypes)
+  const voices = useSettingsStore((s) => s.voices)
   const navigate = useNavStore((s) => s.navigate)
   const navigateToDirectory = useNavStore((s) => s.navigateToDirectory)
   const startNewSuguan = useNavStore((s) => s.startNewSuguan)
@@ -206,8 +235,6 @@ export function DashboardPage() {
   // members, so they count the same roster the directory will show.
   const directoryMembers = members.filter(belongsInMasterList)
   const activeMembers = directoryMembers.filter((m) => m.isActive)
-  const women = directoryMembers.filter((m) => m.gender === 'female')
-  const men = directoryMembers.filter((m) => m.gender === 'male')
   const activeTrainees = trainees.filter((t) => t.status === 'active')
 
   const upcoming = useMemo(() => {
@@ -245,23 +272,20 @@ export function DashboardPage() {
       go: () => navigateToDirectory('active'),
     },
     {
-      label: 'Women',
-      value: women.length,
-      go: () => navigateToDirectory('female'),
-      desktopOnly: true,
-    },
-    {
-      label: 'Men',
-      value: men.length,
-      go: () => navigateToDirectory('male'),
-      desktopOnly: true,
-    },
-    {
       label: 'Trainees',
       value: activeTrainees.length,
       go: () => navigate(CHOIR_PAGES.trainees.aws),
     },
   ]
+
+  // AWS breaks down by voice, in configured voice order — how many singers
+  // sit in each voice — rather than by gender. A tile opens the Master List
+  // filtered to that voice.
+  const awsVoiceStats: ChoirStat[] = voices.map((voice) => ({
+    label: voice.name,
+    value: directoryMembers.filter((m) => m.voicePosition === voice.id).length,
+    go: () => navigateToDirectory(`voice:${voice.id}`),
+  }))
 
   const pnkDirectoryMembers = pnkMembers.filter(belongsInMasterList)
   const pnkStats: ChoirStat[] = [
@@ -320,6 +344,7 @@ export function DashboardPage() {
         <ChoirSummary
           title="AWS Choir"
           stats={stats}
+          voiceStats={awsVoiceStats}
           onOpen={() => navigateToDirectory('all')}
         />
         <ChoirSummary

@@ -133,6 +133,14 @@ test('filtersForStartView maps every dashboard KPI view to its filters', () => {
   assert.equal(filtersForStartView('female').gender, 'female')
   assert.equal(filtersForStartView('male').gender, 'male')
   assert.equal(filtersForStartView('female').status, 'all')
+  assert.deepEqual(filtersForStartView('voice:soprano-1').voices, ['soprano-1'])
+})
+
+test('a voice dashboard view matches that voice cohort', () => {
+  const soprano1 = MEMBERS.filter((m) => m.voicePosition === 'soprano-1').map(
+    (m) => m.id,
+  )
+  assert.deepEqual(run(filtersForStartView('voice:soprano-1')).sort(), soprano1.sort())
 })
 
 test('filtersForStartView views match the cohort the KPI counts', () => {

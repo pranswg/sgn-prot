@@ -1,16 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
-  ChevronDown,
   CopyPlus,
-  FileDown,
-  FileSpreadsheet,
-  FileText,
   Info,
   MoreHorizontal,
   Pencil,
   Trash2,
 } from 'lucide-react'
+import { ExportMenu, type ExportOption } from '@/components/ExportMenu'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -59,7 +56,6 @@ import {
 import { extraOccasionRecordLabel } from '@/features/extra-occasion-suguan/extraOccasionData'
 import { useExportPreview } from '@/hooks/useExportPreview'
 import { usePermissions } from '@/hooks/usePermissions'
-import { cn } from '@/lib/utils'
 import { MobileSuguanDetailHeader } from './MobileSuguanDetailHeader'
 
 function MetaChip({ children }: { children: ReactNode }) {
@@ -95,75 +91,6 @@ function RailRow({ label, value }: { label: string; value: ReactNode }) {
     <div className="flex items-baseline justify-between gap-3 border-b border-dashed border-border/60 py-1.5 text-xs last:border-b-0">
       <span className="text-muted-foreground">{label}</span>
       <span className="text-right font-medium text-foreground">{value}</span>
-    </div>
-  )
-}
-
-/**
- * One Export control: the body runs the default PDF download, the caret opens
- * the format menu. Both halves disable together while anything is exporting, so
- * a second click cannot queue a duplicate download.
- */
-function ExportSplit({
-  onExportPdf,
-  onExportExcel,
-  onExportDocx,
-  busy,
-  className,
-}: {
-  onExportPdf: () => void
-  onExportExcel: () => void
-  onExportDocx?: () => void
-  busy: boolean
-  className?: string
-}) {
-  return (
-    <div
-      className={cn(
-        'inline-flex h-8 items-stretch overflow-hidden rounded-lg border border-border bg-background',
-        busy && 'opacity-60',
-        className,
-      )}
-    >
-      <Button
-        variant="ghost"
-        className="h-full flex-1 justify-center rounded-none px-3"
-        loading={busy}
-        disabled={busy}
-        onClick={onExportPdf}
-      >
-        <FileDown className="size-4" />
-        Export
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Choose export format"
-            className="h-full rounded-none border-l border-border text-muted-foreground"
-            disabled={busy}
-          >
-            <ChevronDown className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
-          <DropdownMenuItem onSelect={onExportPdf}>
-            <FileDown className="size-4" />
-            Export PDF (.pdf)
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onExportExcel}>
-            <FileSpreadsheet className="size-4" />
-            Export Excel (.xlsx)
-          </DropdownMenuItem>
-          {onExportDocx && (
-            <DropdownMenuItem onSelect={onExportDocx}>
-              <FileText className="size-4" />
-              Export Word (.docx)
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
     </div>
   )
 }
@@ -381,12 +308,28 @@ export function SuguanDetailPage() {
     }
   }
 
-  const exportActions = {
-    onExportPdf: handleExportPdf,
-    onExportExcel: handleExportExcel,
-    onExportDocx: s.extraOccasion ? handleExportDocx : undefined,
-    busy: exporting !== null,
-  }
+  const exportOptions: ExportOption[] = [
+    { id: 'pdf', label: 'PDF', format: 'pdf' },
+    { id: 'excel', label: 'Excel', format: 'excel' },
+    ...(s.extraOccasion
+      ? [{ id: 'word', label: 'Word', format: 'word' as const }]
+      : []),
+  ]
+  const exportMenu = (className?: string) => (
+    <ExportMenu
+      tone="outline"
+      rememberKey="suguan-detail"
+      defaultOptionId="pdf"
+      className={className}
+      busyId={exporting === 'docx' ? 'word' : exporting}
+      options={exportOptions}
+      onExport={(option) => {
+        if (option.id === 'pdf') handleExportPdf()
+        else if (option.id === 'excel') handleExportExcel()
+        else handleExportDocx()
+      }}
+    />
+  )
 
   return (
     <div className="flex flex-col gap-4">
@@ -432,7 +375,7 @@ export function SuguanDetailPage() {
             <Pencil className="size-4" />
             Edit Suguan
           </Button>
-          <ExportSplit {...exportActions} className="h-9 w-full" />
+          {exportMenu('w-full')}
           {canCreateSuguan && (
             <Button
               variant="outline"
@@ -494,7 +437,7 @@ export function SuguanDetailPage() {
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <ExportSplit {...exportActions} />
+          {exportMenu()}
 
           <Button onClick={editRecord}>
             <Pencil className="size-4" />

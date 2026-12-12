@@ -7,7 +7,7 @@ import type {
   MemberSort,
 } from '@/lib/memberDirectory'
 import { MobileMemberCard } from './MobileMemberCard'
-import { SectionPaginator } from './SectionPaginator'
+import { Paginator } from '@/components/Paginator'
 
 interface MobileChoirSectionProps {
   title: string
@@ -103,7 +103,7 @@ export function MobileChoirSection({
           </ul>
 
           {page.pageCount > 1 ? (
-            <SectionPaginator
+            <Paginator
               label={title}
               page={page}
               onPageChange={onPageChange}

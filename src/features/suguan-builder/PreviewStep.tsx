@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Eye, FileDown, FileSpreadsheet, FileText, Save } from 'lucide-react'
+import { Save } from 'lucide-react'
+import { ExportMenu } from '@/components/ExportMenu'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -157,42 +158,32 @@ const runExcelExport = async (exportFileName: string) => {
           <Save className="size-4" />
           {isExisting ? 'Save Changes' : 'Save Suguan'}
         </Button>
-        <Button
-          variant="outline"
-          onClick={handlePreviewPdf}
-          loading={exporting === 'preview'}
-          disabled={exporting !== null}
-        >
-          <Eye className="size-4" />
-          Preview PDF
-        </Button>
-        <Button
-          variant="outline"
-          onClick={handleExportPdf}
-          loading={exporting === 'pdf'}
-          disabled={exporting !== null}
-        >
-          <FileDown className="size-4" />
-          Export PDF
-        </Button>
-        <Button
-          variant="outline"
-          onClick={handleExportExcel}
-          loading={exporting === 'excel'}
-          disabled={exporting !== null}
-        >
-          <FileSpreadsheet className="size-4" />
-          Export Excel
-        </Button>
-        <Button
-          variant="outline"
-          onClick={handleExportDocx}
-          loading={exporting === 'docx'}
-          disabled={exporting !== null}
-        >
-          <FileText className="size-4" />
-          Export Word
-        </Button>
+        <ExportMenu
+          tone="outline"
+          rememberKey="suguan-builder"
+          busyId={
+            exporting === 'docx'
+              ? 'word'
+              : exporting
+          }
+          options={[
+            {
+              id: 'preview',
+              label: 'Preview PDF',
+              format: 'pdf',
+              preview: true,
+            },
+            { id: 'pdf', label: 'PDF', format: 'pdf' },
+            { id: 'excel', label: 'Excel', format: 'excel' },
+            { id: 'word', label: 'Word', format: 'word' },
+          ]}
+          onExport={(option) => {
+            if (option.id === 'preview') handlePreviewPdf()
+            else if (option.id === 'pdf') handleExportPdf()
+            else if (option.id === 'excel') handleExportExcel()
+            else handleExportDocx()
+          }}
+        />
         {blockers.length > 0 && (
           <p className="text-xs text-muted-foreground">
             Complete the steps above to enable saving.

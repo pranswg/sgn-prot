@@ -23,11 +23,10 @@ import { dayOfMonthKey, monthShortKey } from '@/lib/phDate'
 import { belongsInMasterList } from '@/lib/memberHistory'
 
 interface ChoirStat {
+  /** Exact cohort wording: "Active trainees" counts active trainees only. */
   label: string
   value: number
   go: () => void
-  /** Phones show the three primary counts; Women/Men already head the Master List sections. */
-  desktopOnly?: boolean
 }
 
 /** Column counts for the per-voice row, keyed by how many voices are configured. */
@@ -62,10 +61,7 @@ function ChoirSummary({
       key={stat.label}
       type="button"
       onClick={stat.go}
-      className={cn(
-        'pressable flex flex-col items-start gap-1 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transform-none sm:px-5',
-        stat.desktopOnly && 'hidden sm:flex',
-      )}
+      className="pressable flex flex-col items-start gap-1 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transform-none sm:px-5"
     >
       <span className="text-xl font-semibold leading-none tabular-nums sm:text-2xl">
         {stat.value}
@@ -262,17 +258,17 @@ export function DashboardPage() {
 
   const stats: ChoirStat[] = [
     {
-      label: 'Members',
+      label: 'Total members',
       value: directoryMembers.length,
       go: () => navigateToDirectory('all'),
     },
     {
-      label: 'Active',
+      label: 'Active members',
       value: activeMembers.length,
       go: () => navigateToDirectory('active'),
     },
     {
-      label: 'Trainees',
+      label: 'Active trainees',
       value: activeTrainees.length,
       go: () => navigate(CHOIR_PAGES.trainees.aws),
     },
@@ -290,17 +286,17 @@ export function DashboardPage() {
   const pnkDirectoryMembers = pnkMembers.filter(belongsInMasterList)
   const pnkStats: ChoirStat[] = [
     {
-      label: 'Members',
+      label: 'Total members',
       value: pnkDirectoryMembers.length,
       go: () => navigate(CHOIR_PAGES.masterList.pnk),
     },
     {
-      label: 'Active',
+      label: 'Active members',
       value: pnkDirectoryMembers.filter((m) => m.isActive).length,
       go: () => navigate(CHOIR_PAGES.masterList.pnk),
     },
     {
-      label: 'Trainees',
+      label: 'Active trainees',
       value: pnkTrainees.filter((t) => t.status === 'active').length,
       go: () => navigate(CHOIR_PAGES.trainees.pnk),
     },

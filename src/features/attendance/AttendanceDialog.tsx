@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { CalendarPlus, FileDown, FileText, Save, X } from 'lucide-react'
+import { CalendarPlus, FileText, Save, X } from 'lucide-react'
+import { ExportMenu } from '@/components/ExportMenu'
 import type { Choir, Member, Trainee } from '@/core/types/member'
 import type {
   DutyRole,
@@ -546,26 +547,21 @@ export function AttendanceDialog({
             </Button>
           ) : (
             onGenerate && (
-              <>
-                <Button
-                  type="button"
-                  onClick={() =>
-                    submit((options) => onGenerate(options, 'pdf'))
-                  }
-                >
-                  <FileDown className="size-4" />
-                  Export to PDF
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() =>
-                    submit((options) => onGenerate(options, 'docx'))
-                  }
-                >
-                  <FileDown className="size-4" />
-                  Export to Word
-                </Button>
-              </>
+              <ExportMenu
+                rememberKey="attendance-create"
+                options={[
+                  { id: 'pdf', label: 'PDF', format: 'pdf' },
+                  { id: 'word', label: 'Word', format: 'word' },
+                ]}
+                onExport={(option) =>
+                  submit((options) =>
+                    onGenerate(
+                      options,
+                      option.format === 'pdf' ? 'pdf' : 'docx',
+                    ),
+                  )
+                }
+              />
             )
           )}
         </DialogFooter>

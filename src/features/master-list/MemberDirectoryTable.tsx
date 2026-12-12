@@ -22,13 +22,14 @@ import { memberIsReturned } from '@/lib/memberHistory'
 import {
   formatMemberName,
   groupMembersByGender,
+  MEMBER_PAGE_SIZES,
   paginate,
   type MemberPageSize,
   type MemberSort,
 } from '@/lib/memberDirectory'
 import { MemberInitialsAvatar } from './MemberInitialsAvatar'
 import { MemberRowActions } from './MemberRowActions'
-import { PageSizeControl, SectionPaginator } from './SectionPaginator'
+import { PageSizeControl, Paginator } from '@/components/Paginator'
 
 interface MemberDirectoryTableProps {
   members: Member[]
@@ -178,6 +179,8 @@ export function MemberDirectoryTable({
         <div className="mb-3 flex justify-end">
           <PageSizeControl
             value={pageSize}
+            sizes={MEMBER_PAGE_SIZES}
+            ariaLabel="Members per page"
             onChange={(size) => {
               // Keeping the current page while the page size changes would
               // silently jump the user; start over at the top instead.
@@ -332,7 +335,7 @@ export function MemberDirectoryTable({
                   </Table>
 
                   {section.page.pageCount > 1 ? (
-                    <SectionPaginator
+                    <Paginator
                       label={section.title}
                       page={section.page}
                       onPageChange={(page) =>

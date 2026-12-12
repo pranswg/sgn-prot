@@ -39,6 +39,13 @@ import { CHOIR_LABELS, membersOf, traineesOf } from '@/lib/choirs'
 import { useSettingsStore } from '@/store/settingsStore'
 import { cn } from '@/lib/utils'
 import { usePermissions } from '@/hooks/usePermissions'
+import { PageSizeControl, Paginator } from '@/components/Paginator'
+import {
+  paginate,
+  DEFAULT_MEMBER_PAGE_SIZE,
+  MEMBER_PAGE_SIZES,
+  type MemberPageSize,
+} from '@/lib/memberDirectory'
 import { TraineeFormDialog } from './TraineeFormDialog'
 import { AttendanceSheetDialog } from './AttendanceSheetDialog'
 import { TraineeTransferDialog } from './TraineeTransferForm'
@@ -86,6 +93,9 @@ export function TraineePage({ choir = 'aws' }: { choir?: Choir }) {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] =
+    useState<MemberPageSize>(DEFAULT_MEMBER_PAGE_SIZE)
 
   const [formOpen, setFormOpen] = useState(false)
   const [attendanceOpen, setAttendanceOpen] = useState(false)
@@ -122,11 +132,20 @@ export function TraineePage({ choir = 'aws' }: { choir?: Choir }) {
       )
   }, [listedTrainees, query, statusFilter])
 
+  // The flat filtered list is paged first; the gender sections below then
+  // slice the current page, so a section never shows a trainee from another
+  // page. `paginate` clamps the page when filters shrink the list.
+  const paginated = useMemo(
+    () => paginate(filtered, page, pageSize),
+    [filtered, page, pageSize],
+  )
+
   const filtersActive = query.trim() !== '' || statusFilter !== 'all'
 
   const resetFilters = () => {
     setQuery('')
     setStatusFilter('all')
+    setPage(1)
   }
 
   const openAdd = () => {
@@ -226,7 +245,10 @@ export function TraineePage({ choir = 'aws' }: { choir?: Choir }) {
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setPage(1)
+              }}
               placeholder="Search trainee name..."
               aria-label="Search trainees"
               className="h-12 rounded-lg bg-background pl-9 pr-9 md:h-10"
@@ -235,7 +257,10 @@ export function TraineePage({ choir = 'aws' }: { choir?: Choir }) {
               <button
                 type="button"
                 aria-label="Clear search"
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('')
+                  setPage(1)
+                }}
                 className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
               >
                 <X className="size-3.5" />
@@ -243,7 +268,13 @@ export function TraineePage({ choir = 'aws' }: { choir?: Choir }) {
             )}
           </div>
 
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <Select
+            value={statusFilter}
+            onValueChange={(value) => {
+              setStatusFilter(value)
+              setPage(1)
+            }}
+          >
             <SelectTrigger
               aria-label="Filter by status"
               className="h-10 w-full bg-background text-[0.8125rem] md:h-9 md:w-[9.5rem]"
@@ -283,7 +314,9 @@ export function TraineePage({ choir = 'aws' }: { choir?: Choir }) {
           </div>
         ) : (
           TRAINEE_SECTIONS.map((section) => {
-            const members = filtered.filter((t) => t.gender === section.gender)
+            const members = paginated.items.filter(
+              (t) => t.gender === section.gender,
+            )
             if (members.length === 0) return null
             return (
               <TraineeSection
@@ -310,6 +343,26 @@ export function TraineePage({ choir = 'aws' }: { choir?: Choir }) {
           })
         )}
       </section>
+
+      {filtered.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PageSizeControl
+            value={pageSize}
+            sizes={MEMBER_PAGE_SIZES}
+            ariaLabel="Trainees per page"
+            onChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+          />
+          <Paginator
+            label="trainees"
+            page={paginated}
+            onPageChange={setPage}
+            className="border-t-0 px-0 py-0"
+          />
+        </div>
+      )}
 
       <TraineeFormDialog
         open={formOpen}

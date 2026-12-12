@@ -2,10 +2,8 @@ import type { Suguan, SuguanDocFormat } from '@/core/types/suguan'
 import { normalizeDocFormat, resolveFontSizePreset } from '@/lib/suguanUtils'
 import type { SheetMembers } from '@/lib/suguanExport'
 import { cn } from '@/lib/utils'
-import {
-  SuguanSheetPage,
-  useSuguanSheetReadout,
-} from './SuguanSheetPage'
+import { SuguanSheetPage } from './SuguanSheetPage'
+import { useSuguanSheetReadout } from './useSuguanSheetReadout'
 
 interface SuguanSheetPreviewProps {
   suguan: Suguan

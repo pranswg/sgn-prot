@@ -1,14 +1,6 @@
 import { useMemo, useState } from 'react'
-import {
-  ArrowLeftRight,
-  Check,
-  Eye,
-  FileDown,
-  FileText,
-  Grid2X2,
-  Plus,
-  Trash2,
-} from 'lucide-react'
+import { ArrowLeftRight, Check, Grid2X2, Plus, Trash2 } from 'lucide-react'
+import { ExportMenu } from '@/components/ExportMenu'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/PageHeader'
 import { cn } from '@/lib/utils'
@@ -70,6 +62,7 @@ import type { KoroCell, KoroTable } from '@/core/types/koro'
 import type { Choir, Member } from '@/core/types/member'
 import type { DocFontSize, SuguanGroup } from '@/core/types/suguan'
 import { exportKoroAsSuguanPdf } from './koroPdfExport'
+import { exportKoroAsSuguanDocx } from './koroSuguanDocxExport'
 import { exportKoroTablePdf } from './koroTablePdfExport'
 import { exportKoroTableDocx } from './koroTableDocxExport'
 import { useExportPreview } from '@/hooks/useExportPreview'
@@ -99,7 +92,13 @@ export function KoroMakerPage() {
   const updateDocument = useKoroStore((state) => state.updateDocument)
   const deleteDocument = useKoroStore((state) => state.deleteDocument)
   const [exporting, setExporting] = useState<
-    'table' | 'table-word' | 'suguan' | 'preview' | 'table-preview' | null
+    | 'table'
+    | 'table-word'
+    | 'suguan'
+    | 'suguan-word'
+    | 'preview'
+    | 'table-preview'
+    | null
   >(null)
   const [memberQuery, setMemberQuery] = useState('')
   const [memberVoice, setMemberVoice] = useState('')
@@ -149,9 +148,10 @@ export function KoroMakerPage() {
     )
     return [...m, ...t]
   }, [allMembers, allTrainees, memberChoir])
-  const placedMemberIds = document
-    ? koroPlacedMemberIds(document)
-    : new Set<string>()
+  const placedMemberIds = useMemo(
+    () => (document ? koroPlacedMemberIds(document) : new Set<string>()),
+    [document],
+  )
   const counts = document ? koroDocumentCounts(document) : null
   const seatLocations = document
     ? koroSeatLocationsByMember(document)
@@ -456,10 +456,15 @@ export function KoroMakerPage() {
     updateDocument(document.id, { tables: next })
   }
 
-  const handleExport = (kind: 'table' | 'table-word' | 'suguan') => {
+  const handleExport = (
+    kind: 'table' | 'table-word' | 'suguan' | 'suguan-word',
+  ) => {
     const fileName =
-      kind === 'suguan'
-        ? exportFileName(koroExportDocumentName(document.title, 'suguan'), 'pdf')
+      kind === 'suguan' || kind === 'suguan-word'
+        ? exportFileName(
+            koroExportDocumentName(document.title, 'suguan'),
+            kind === 'suguan' ? 'pdf' : 'docx',
+          )
         : exportFileName(
             koroExportDocumentName(document.title, 'seating'),
             kind === 'table' ? 'pdf' : 'docx',
@@ -471,7 +476,7 @@ export function KoroMakerPage() {
   }
 
   const runExport = async (
-    kind: 'table' | 'table-word' | 'suguan',
+    kind: 'table' | 'table-word' | 'suguan' | 'suguan-word',
     fileName: string,
   ) => {
     setExporting(kind)
@@ -486,9 +491,12 @@ export function KoroMakerPage() {
           localeName,
         })
         toast.success('Koro table exported as Word.')
-      } else {
+      } else if (kind === 'suguan') {
         await exportKoroAsSuguanPdf(document, allMembers, voices, 'download', fileName)
         toast.success('Suguan PDF exported.')
+      } else {
+        await exportKoroAsSuguanDocx(document, allMembers, voices, fileName)
+        toast.success('Suguan Word exported.')
       }
     } catch (error) {
       console.error(error)
@@ -497,7 +505,9 @@ export function KoroMakerPage() {
           ? 'Could not export the Koro table.'
           : kind === 'table-word'
             ? 'Could not export the Koro table to Word.'
-            : 'Could not export the Suguan PDF.',
+            : kind === 'suguan'
+              ? 'Could not export the Suguan PDF.'
+              : 'Could not export the Suguan Word document.',
       )
     } finally {
       setExporting(null)
@@ -573,50 +583,85 @@ export function KoroMakerPage() {
               <Plus className="size-4" />
               New Koro
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => void handlePreviewTable()}
-              loading={exporting === 'table-preview'}
-              disabled={exporting !== null}
-            >
-              <Eye className="size-4" />
-              Preview Table
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => void handleExport('table')}
-              loading={exporting === 'table'}
-              disabled={exporting !== null}
-            >
-              <FileDown className="size-4" />
-              Export Table
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => void handleExport('table-word')}
-              loading={exporting === 'table-word'}
-              disabled={exporting !== null}
-            >
-              <FileText className="size-4" />
-              Export Word
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => void handlePreviewSuguan()}
-              loading={exporting === 'preview'}
-              disabled={exporting !== null}
-            >
-              <Eye className="size-4" />
-              Preview Suguan
-            </Button>
-            <Button
-              onClick={() => void handleExport('suguan')}
-              loading={exporting === 'suguan'}
-              disabled={exporting !== null}
-            >
-              <FileDown className="size-4" />
-              Export as Suguan
-            </Button>
+            <ExportMenu
+              rememberKey="koro-maker"
+              defaultOptionId="table-pdf"
+              busyId={
+                exporting === 'table-preview'
+                  ? 'preview-table'
+                  : exporting === 'preview'
+                    ? 'preview-suguan'
+                    : exporting === 'table'
+                      ? 'table-pdf'
+                      : exporting === 'table-word'
+                        ? 'table-word'
+                        : exporting === 'suguan'
+                          ? 'suguan-pdf'
+                          : exporting === 'suguan-word'
+                            ? 'suguan-word'
+                            : null
+              }
+              options={[
+                {
+                  id: 'preview-table',
+                  label: 'Preview table',
+                  format: 'pdf',
+                  preview: true,
+                },
+                {
+                  id: 'preview-suguan',
+                  label: 'Preview suguan',
+                  format: 'pdf',
+                  preview: true,
+                },
+                {
+                  id: 'table-pdf',
+                  label: 'PDF',
+                  format: 'pdf',
+                  section: 'Seating table',
+                },
+                {
+                  id: 'table-word',
+                  label: 'Word',
+                  format: 'word',
+                  section: 'Seating table',
+                },
+                {
+                  id: 'suguan-pdf',
+                  label: 'PDF',
+                  format: 'pdf',
+                  section: 'As Suguan',
+                },
+                {
+                  id: 'suguan-word',
+                  label: 'Word',
+                  format: 'word',
+                  section: 'As Suguan',
+                },
+              ]}
+              onExport={(option) => {
+                switch (option.id) {
+                  case 'preview-table':
+                    void handlePreviewTable()
+                    break
+                  case 'preview-suguan':
+                    void handlePreviewSuguan()
+                    break
+                  case 'table-pdf':
+                    handleExport('table')
+                    break
+                  case 'table-word':
+                    handleExport('table-word')
+                    break
+                  case 'suguan-pdf':
+                    handleExport('suguan')
+                    break
+                  case 'suguan-word':
+                    handleExport('suguan-word')
+                    break
+                }
+              }}
+            />
           </>
         }
       />

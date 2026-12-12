@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react'
 import {
   CalendarDays,
-  FileDown,
-  FileText,
   MoreHorizontal,
   Pencil,
   Plus,
   Search,
   Trash2,
 } from 'lucide-react'
+import { ExportMenu } from '@/components/ExportMenu'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -49,13 +49,11 @@ import type { AttendanceSheetOptions } from './attendancePdf'
 import { attendanceExportDocumentName } from '@/lib/exportNaming'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import {
-  PageSizeControl,
-  SectionPaginator,
-} from '@/features/master-list/SectionPaginator'
+import { PageSizeControl, Paginator } from '@/components/Paginator'
 import {
   paginate,
   DEFAULT_MEMBER_PAGE_SIZE,
+  MEMBER_PAGE_SIZES,
   type MemberPageSize,
 } from '@/lib/memberDirectory'
 import {
@@ -88,21 +86,25 @@ interface LibraryRow {
 
 const STATUS_META: Record<
   SheetState,
-  { label: string; className: string; dotClassName: string }
+  {
+    label: string
+    variant: 'secondary' | 'warning' | 'success'
+    dotClassName: string
+  }
 > = {
   'not-started': {
     label: 'Not marked',
-    className: 'bg-muted text-muted-foreground',
+    variant: 'secondary',
     dotClassName: 'bg-muted-foreground/50',
   },
   'in-progress': {
     label: 'Needs marking',
-    className: 'bg-amber-100 text-amber-700',
+    variant: 'warning',
     dotClassName: 'bg-amber-500',
   },
   complete: {
     label: 'Complete',
-    className: 'bg-emerald-100 text-emerald-700',
+    variant: 'success',
     dotClassName: 'bg-emerald-500',
   },
 }
@@ -482,12 +484,14 @@ export function AttendanceHistory({
           </span>
           <PageSizeControl
             value={pageSize}
+            sizes={MEMBER_PAGE_SIZES}
+            ariaLabel="Sessions per page"
             onChange={(size) => {
               setPageSize(size)
               setPage(1)
             }}
           />
-          <SectionPaginator
+          <Paginator
             label="sessions"
             page={paginatedRows}
             onPageChange={setPage}
@@ -628,15 +632,13 @@ function SheetRow({
         </p>
       </div>
 
-      <span
-        className={cn(
-          'hidden items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold md:inline-flex',
-          status.className,
-        )}
+      <Badge
+        variant={status.variant}
+        className="hidden gap-1.5 md:inline-flex"
       >
         <span className={cn('size-1.5 rounded-full', status.dotClassName)} />
         {status.label}
-      </span>
+      </Badge>
 
       <div
         className="justify-self-end"
@@ -658,14 +660,16 @@ function SheetRow({
                 <DropdownMenuSeparator />
               </>
             )}
-            <DropdownMenuItem onClick={() => onExport(sheet, 'pdf')}>
-              <FileDown className="mr-2 size-4" />
-              Export PDF
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onExport(sheet, 'word')}>
-              <FileText className="mr-2 size-4" />
-              Export Word
-            </DropdownMenuItem>
+            <ExportMenu
+              variant="items"
+              options={[
+                { id: 'pdf', label: 'Export PDF', format: 'pdf' },
+                { id: 'word', label: 'Export Word', format: 'word' },
+              ]}
+              onExport={(option) =>
+                onExport(sheet, option.format as 'pdf' | 'word')
+              }
+            />
             {canEditMembers && (
               <>
                 <DropdownMenuSeparator />

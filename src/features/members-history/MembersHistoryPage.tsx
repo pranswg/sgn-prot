@@ -58,7 +58,12 @@ import {
   buildMemberReferences,
   formatMemberName,
   memberInitials,
+  paginate,
+  DEFAULT_MEMBER_PAGE_SIZE,
+  MEMBER_PAGE_SIZES,
+  type MemberPageSize,
 } from '@/lib/memberDirectory'
+import { PageSizeControl, Paginator } from '@/components/Paginator'
 import { MemberHistoryDialog } from './MemberHistoryDetail'
 import {
   MemberLifecycleDialog,
@@ -155,6 +160,9 @@ export function MembersHistoryPage({ choir = 'aws' }: { choir?: Choir }) {
   const canDeleteMembers = can('delete-members')
 
   const [filters, setFilters] = useState(EMPTY_HISTORY_FILTERS)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] =
+    useState<MemberPageSize>(DEFAULT_MEMBER_PAGE_SIZE)
   const [historyTarget, setHistoryTarget] = useState<Member | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Member | null>(null)
   const [lifecycle, setLifecycle] = useState<{
@@ -193,10 +201,18 @@ export function MembersHistoryPage({ choir = 'aws' }: { choir?: Choir }) {
       ),
     [archivedMembers, filters],
   )
+  const paginated = useMemo(
+    () => paginate(historyMembers, page, pageSize),
+    [historyMembers, page, pageSize],
+  )
+
   const setFilter = <K extends keyof typeof filters>(
     key: K,
     value: (typeof filters)[K],
-  ) => setFilters((f) => ({ ...f, [key]: value }))
+  ) => {
+    setFilters((f) => ({ ...f, [key]: value }))
+    setPage(1)
+  }
 
   const requestRestore = (member: Member) => {
     setHistoryTarget(null)
@@ -228,7 +244,10 @@ export function MembersHistoryPage({ choir = 'aws' }: { choir?: Choir }) {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => setFilters(EMPTY_HISTORY_FILTERS)}
+          onClick={() => {
+            setFilters(EMPTY_HISTORY_FILTERS)
+            setPage(1)
+          }}
         >
           Reset filters
         </Button>
@@ -236,7 +255,7 @@ export function MembersHistoryPage({ choir = 'aws' }: { choir?: Choir }) {
     ) : (
       <div className="flex flex-col gap-3">
         <ul className="flex flex-col gap-2 md:hidden">
-          {historyMembers.map((member) => (
+          {paginated.items.map((member) => (
             <HistoryCard
               key={member.id}
               member={member}
@@ -264,7 +283,7 @@ export function MembersHistoryPage({ choir = 'aws' }: { choir?: Choir }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {historyMembers.map((member, index) => (
+              {paginated.items.map((member, index) => (
                 <TableRow
                   key={member.id}
                   onClick={() => setHistoryTarget(member)}
@@ -279,7 +298,7 @@ export function MembersHistoryPage({ choir = 'aws' }: { choir?: Choir }) {
                 >
                   <TableCell className="w-14 text-center align-middle">
                     <span className="inline-flex size-6 items-center justify-center rounded-md bg-muted text-xs font-semibold tabular-nums text-muted-foreground">
-                      {index + 1}
+                      {paginated.firstItem + index}
                     </span>
                   </TableCell>
                   <TableCell>
@@ -328,6 +347,24 @@ export function MembersHistoryPage({ choir = 'aws' }: { choir?: Choir }) {
               ))}
             </TableBody>
           </Table>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PageSizeControl
+            value={pageSize}
+            sizes={MEMBER_PAGE_SIZES}
+            ariaLabel="Members per page"
+            onChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+          />
+          <Paginator
+            label="members"
+            page={paginated}
+            onPageChange={setPage}
+            className="border-t-0 px-0 py-0"
+          />
         </div>
       </div>
     )

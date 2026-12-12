@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import {
-  Download,
   Plus,
   Search,
   SlidersHorizontal,
@@ -13,6 +12,7 @@ import {
   Venus,
   X,
 } from 'lucide-react'
+import { ExportMenu, type ExportOption } from '@/components/ExportMenu'
 import { PageHeader } from '@/components/PageHeader'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { Button } from '@/components/ui/button'
@@ -35,14 +35,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { useMemberStore } from '@/store/memberStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useNavStore } from '@/store/navStore'
@@ -74,6 +66,7 @@ import {
   filtersForStartView,
   groupMembersByGender,
   hasActiveDirectoryFilters,
+  MEMBER_PAGE_SIZES,
   paginate,
   type MemberDirectoryFilters,
   type MemberPageSize,
@@ -87,7 +80,7 @@ import {
   MemberDirectoryTable,
   MemberDirectoryEmptyState,
 } from './MemberDirectoryTable'
-import { PageSizeControl } from './SectionPaginator'
+import { PageSizeControl } from '@/components/Paginator'
 import { StatCards, type StatAction } from './StatCards'
 import { MobileDirectoryHeader } from '@/components/MobileDirectoryHeader'
 import { MobileChoirSection } from './MobileChoirSection'
@@ -492,6 +485,23 @@ export function MasterListPage({ choir = 'aws' }: { choir?: Choir }) {
     }
   }
 
+  const handleMasterListExport = (option: ExportOption) => {
+    switch (option.id) {
+      case 'csv':
+        handleExport('csv')
+        break
+      case 'excel':
+        handleExport('excel')
+        break
+      case 'word':
+        setWordSetupOpen(true)
+        break
+      case 'pdf':
+        setPdfSetupOpen(true)
+        break
+    }
+  }
+
   const directoryProps = {
     members: filteredMembers,
     voices,
@@ -529,11 +539,11 @@ export function MasterListPage({ choir = 'aws' }: { choir?: Choir }) {
             )}
             {canExportDocuments && (
               <ExportMenu
-                compact
-                onCsv={() => handleExport('csv')}
-                onExcel={() => handleExport('excel')}
-                onWord={() => setWordSetupOpen(true)}
-                onPdf={() => setPdfSetupOpen(true)}
+                variant="icon"
+                rememberKey="master-list"
+                defaultOptionId="pdf"
+                options={MASTER_LIST_EXPORT_OPTIONS}
+                onExport={handleMasterListExport}
               />
             )}
           </>
@@ -555,10 +565,11 @@ export function MasterListPage({ choir = 'aws' }: { choir?: Choir }) {
             )}
             {canExportDocuments && (
               <ExportMenu
-                onCsv={() => handleExport('csv')}
-                onExcel={() => handleExport('excel')}
-                onWord={() => setWordSetupOpen(true)}
-                onPdf={() => setPdfSetupOpen(true)}
+                tone="outline"
+                rememberKey="master-list"
+                defaultOptionId="pdf"
+                options={MASTER_LIST_EXPORT_OPTIONS}
+                onExport={handleMasterListExport}
               />
             )}
           </>
@@ -858,6 +869,8 @@ export function MasterListPage({ choir = 'aws' }: { choir?: Choir }) {
                   <div className="flex items-center justify-end">
                     <PageSizeControl
                       value={pageSize}
+                      sizes={MEMBER_PAGE_SIZES}
+                      ariaLabel="Members per page"
                       onChange={(size) => {
                         // A new page size invalidates every section's cursor;
                         // start each one over at the top.
@@ -1068,48 +1081,14 @@ export function MasterListPage({ choir = 'aws' }: { choir?: Choir }) {
  * Spreadsheet items export the current filtered view; Word and PDF always
  * export the full Master List, so the two groups stay visually separate.
  */
-function ExportMenu({
-  compact = false,
-  onCsv,
-  onExcel,
-  onWord,
-  onPdf,
-}: {
-  compact?: boolean
-  onCsv: () => void
-  onExcel: () => void
-  onWord: () => void
-  onPdf: () => void
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        {compact ? (
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Export"
-            title="Export"
-          >
-            <Download className="size-4" />
-          </Button>
-        ) : (
-          <Button variant="outline">
-            <Download className="size-4" />
-            Export
-            <ChevronDown className="size-3.5 text-muted-foreground" />
-          </Button>
-        )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuLabel>Current view</DropdownMenuLabel>
-        <DropdownMenuItem onClick={onCsv}>CSV</DropdownMenuItem>
-        <DropdownMenuItem onClick={onExcel}>Excel</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel>Full Master List</DropdownMenuLabel>
-        <DropdownMenuItem onClick={onWord}>Word</DropdownMenuItem>
-        <DropdownMenuItem onClick={onPdf}>PDF</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
+/**
+ * Spreadsheet formats export the current filtered view; Word and PDF always
+ * export the full Master List (through their setup dialogs), so the two
+ * groups stay visually separate in the one Export menu.
+ */
+const MASTER_LIST_EXPORT_OPTIONS: ExportOption[] = [
+  { id: 'csv', label: 'CSV', format: 'csv', section: 'Current view' },
+  { id: 'excel', label: 'Excel', format: 'excel', section: 'Current view' },
+  { id: 'word', label: 'Word', format: 'word', section: 'Full Master List' },
+  { id: 'pdf', label: 'PDF', format: 'pdf', section: 'Full Master List' },
+]

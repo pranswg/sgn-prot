@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Check, GraduationCap } from 'lucide-react'
 import { IdentityFormDialog } from '@/components/IdentityFormDialog'
@@ -87,24 +87,29 @@ export function TraineeFormDialog({
 
   const [form, setForm] = useState<TraineeFormState>(emptyForm)
 
-  useEffect(() => {
-    if (open) {
-      setForm(
-        trainee
-          ? {
-              firstName: trainee.firstName,
-              middleName: trainee.middleName ?? '',
-              suffix: trainee.suffix ?? '',
-              lastName: trainee.lastName,
-              gender: trainee.gender,
-              voicePosition: trainee.voicePosition,
-              trainingStartDate: storedDateKey(trainee.dateAdded),
-              status: trainee.status === 'active' ? 'active' : 'inactive',
-            }
-          : emptyForm(),
-      )
-    }
-  }, [open, trainee])
+  // Reset the form on the closed→open transition, during render, rather
+  // than in an effect: the dialog only ever opens empty or seeded with the
+  // trainee passed in, and closing fully resets the trigger for next time.
+  const [wasOpen, setWasOpen] = useState(false)
+  if (open && !wasOpen) {
+    setWasOpen(true)
+    setForm(
+      trainee
+        ? {
+            firstName: trainee.firstName,
+            middleName: trainee.middleName ?? '',
+            suffix: trainee.suffix ?? '',
+            lastName: trainee.lastName,
+            gender: trainee.gender,
+            voicePosition: trainee.voicePosition,
+            trainingStartDate: storedDateKey(trainee.dateAdded),
+            status: trainee.status === 'active' ? 'active' : 'inactive',
+          }
+        : emptyForm(),
+    )
+  } else if (!open && wasOpen) {
+    setWasOpen(false)
+  }
 
   const set = <K extends keyof TraineeFormState>(
     field: K,

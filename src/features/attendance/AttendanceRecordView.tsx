@@ -2,14 +2,11 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import {
   ArrowLeft,
   Check,
-  ChevronDown,
-  Download,
-  FileDown,
-  FileText,
   MoreHorizontal,
   Pencil,
   Search,
 } from 'lucide-react'
+import { ExportMenu } from '@/components/ExportMenu'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -557,29 +554,18 @@ export function AttendanceRecordView({
   )
 
   const exportMenu = (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size={isMobile ? 'icon' : 'default'}>
-          <Download className={cn('size-4', !isMobile && 'mr-2')} />
-          {!isMobile && (
-            <>
-              Export
-              <ChevronDown className="ml-1.5 size-3.5 text-muted-foreground" />
-            </>
-          )}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuItem onClick={() => handleExport('pdf')}>
-          <FileDown className="mr-2 size-4" />
-          PDF
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleExport('word')}>
-          <FileText className="mr-2 size-4" />
-          Word
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ExportMenu
+      tone="outline"
+      variant={isMobile ? 'icon' : 'split'}
+      rememberKey="attendance-record"
+      options={[
+        { id: 'pdf', label: 'PDF', format: 'pdf' },
+        { id: 'word', label: 'Word', format: 'word' },
+      ]}
+      onExport={(option) =>
+        handleExport(option.format as 'pdf' | 'word')
+      }
+    />
   )
 
   const backButton = (

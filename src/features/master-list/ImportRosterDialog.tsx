@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { FileUp, Loader2, Users } from 'lucide-react'
 import {
@@ -101,15 +101,19 @@ export function ImportRosterDialog({ open, onOpenChange }: ImportRosterDialogPro
   const [fileKind, setFileKind] = useState<'pdf' | 'spreadsheet' | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (open) {
-      setCandidates(null)
-      setParsing(false)
-      setFileName(null)
-      setFileKind(null)
-      setError(null)
-    }
-  }, [open])
+  // Clear the previous import on the closed→open transition, during render,
+  // rather than in an effect.
+  const [wasOpen, setWasOpen] = useState(false)
+  if (open && !wasOpen) {
+    setWasOpen(true)
+    setCandidates(null)
+    setParsing(false)
+    setFileName(null)
+    setFileKind(null)
+    setError(null)
+  } else if (!open && wasOpen) {
+    setWasOpen(false)
+  }
 
   const groups = useMemo<CandidateGroup[]>(() => {
     if (!candidates) return []

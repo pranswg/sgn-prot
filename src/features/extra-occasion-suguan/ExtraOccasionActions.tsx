@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-import { Eye, FileDown, FileSpreadsheet, FileText } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { ExportMenu } from '@/components/ExportMenu'
 import type { ExtraOccasionExportKind } from './extraOccasionExportActions'
 
 interface ExtraOccasionActionsProps {
@@ -11,16 +10,11 @@ interface ExtraOccasionActionsProps {
   children?: ReactNode
 }
 
-const EXPORT_OPTIONS = [
-  { kind: 'pdf', label: 'PDF', icon: FileDown },
-  { kind: 'xlsx', label: 'Excel', icon: FileSpreadsheet },
-  { kind: 'docx', label: 'Word', icon: FileText },
-] as const
-
 /**
- * The Extra Occasion action bar. On a phone the four export actions sit above a
- * sticky footer that carries the save action; from lg up every action shares
- * one bottom bar, exports on the left and save on the right.
+ * The Extra Occasion action bar. Export is a single split button (body =
+ * last-used format, caret = every format, Preview first in the menu). On a
+ * phone it sits above a sticky footer that carries the save action; from lg
+ * up it shares one bottom bar, export on the left and save on the right.
  */
 export function ExtraOccasionActions({
   canExport,
@@ -30,32 +24,21 @@ export function ExtraOccasionActions({
   children,
 }: ExtraOccasionActionsProps) {
   const exports = (
-    <div className="occasion-export-buttons">
-      <Button
-        variant="outline"
-        onClick={onPreview}
-        loading={exporting === 'preview'}
-        disabled={exporting !== null}
-      >
-        <Eye className="size-4" />
-        Preview PDF
-      </Button>
-      {EXPORT_OPTIONS.map(({ kind, label, icon: Icon }) => (
-        <Button
-          key={kind}
-          variant="outline"
-          onClick={() => onExport(kind, label)}
-          loading={exporting === kind}
-          disabled={exporting !== null}
-        >
-          <Icon className="size-4" />
-          <span>
-            <span className="hidden lg:inline">Export </span>
-            {label}
-          </span>
-        </Button>
-      ))}
-    </div>
+    <ExportMenu
+      tone="outline"
+      rememberKey="extra-occasion"
+      busyId={exporting}
+      options={[
+        { id: 'preview', label: 'Preview PDF', format: 'pdf', preview: true },
+        { id: 'pdf', label: 'PDF', format: 'pdf' },
+        { id: 'xlsx', label: 'Excel', format: 'excel' },
+        { id: 'docx', label: 'Word', format: 'word' },
+      ]}
+      onExport={(option) => {
+        if (option.id === 'preview') onPreview()
+        else onExport(option.id as ExtraOccasionExportKind, option.label)
+      }}
+    />
   )
 
   return (

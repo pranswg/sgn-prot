@@ -1,14 +1,16 @@
-import { useLayoutEffect, useMemo, useRef, type Ref } from 'react'
+import { useLayoutEffect, useRef, type Ref } from 'react'
 import type { Suguan, SuguanDocFormat } from '@/core/types/suguan'
 import {
   eventTypeLabel,
   extraOccasionSheetHeading,
   formatEventDate,
-  resolveSignatureNames,
   suguanSheetTitle,
 } from '@/lib/suguanUtils'
 import {
-  computeSuguanLayout,
+  useSuguanSheetReadout,
+  type SuguanSheetReadout,
+} from './useSuguanSheetReadout'
+import {
   EXTRA_OCCASION_HEADER_FONT_SIZE_PT,
   EXTRA_OCCASION_FILL,
   EXTRA_OCCASION_LOCALE_FONT_SIZE_PT,
@@ -26,7 +28,6 @@ import {
   suguanSheetAccent,
   type SheetMembers,
   type SheetPageBlock,
-  type SuguanSheetLayout,
 } from '@/lib/suguanExport'
 
 const BORDER = '#000000'
@@ -60,24 +61,6 @@ function measureTextMm(text: string, sizePt: number, bold: boolean): number {
   if (!measureCtx) return text.length * sizePt * 0.5 * PT_TO_MM
   measureCtx.font = `${bold ? '700 ' : ''}${sizePt * PT_TO_PX}px ${SHEET_FONT_STACK}`
   return measureCtx.measureText(text).width * PX_TO_MM
-}
-
-export interface SuguanSheetReadout {
-  layout: SuguanSheetLayout
-  sig: { pmName: string; destinadoName: string }
-}
-
-export function useSuguanSheetReadout(
-  suguan: Suguan,
-  members: SheetMembers[],
-  docFormat?: SuguanDocFormat | null,
-): SuguanSheetReadout {
-  const layout = useMemo(
-    () => computeSuguanLayout(suguan, members, docFormat),
-    [suguan, members, docFormat],
-  )
-  const sig = useMemo(() => resolveSignatureNames(suguan, members), [suguan, members])
-  return { layout, sig }
 }
 
 interface SuguanSheetPageProps {

@@ -16,7 +16,7 @@ import {
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/PageHeader'
 import { PasswordInput } from '@/components/PasswordInput'
-import { TablePageSizeControl, TablePaginator } from '@/components/TablePaginator'
+import { PageSizeControl, Paginator } from '@/components/Paginator'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -1194,10 +1194,10 @@ export function AdminManagement({ actorId }: { actorId: string }) {
                 </SelectContent>
               </Select>
             </div>
-            <TablePageSizeControl
+            <PageSizeControl
               value={adminPageSize}
               sizes={ADMIN_PAGE_SIZES}
-              label="Users per page"
+              ariaLabel="Users per page"
               className="pb-1.5"
               onChange={changeAdminPageSize}
             />
@@ -1259,7 +1259,7 @@ export function AdminManagement({ actorId }: { actorId: string }) {
                 )}
               </TableBody>
             </Table>
-            <TablePaginator
+            <Paginator
               label="system users"
               page={usersPageResult}
               className="border-t border-slate-200"
@@ -1311,7 +1311,7 @@ export function AdminManagement({ actorId }: { actorId: string }) {
                 No system users match these filters.
               </p>
             )}
-            <TablePaginator
+            <Paginator
               label="system users"
               page={usersPageResult}
               className="rounded-xl border border-slate-200 bg-white"
@@ -1451,10 +1451,10 @@ export function AdminManagement({ actorId }: { actorId: string }) {
 
       {section === 'audit' && (
         <div className="grid gap-3">
-          <TablePageSizeControl
+          <PageSizeControl
             value={adminPageSize}
             sizes={ADMIN_PAGE_SIZES}
-            label="Audit log entries per page"
+            ariaLabel="Audit log entries per page"
             className="justify-end"
             onChange={changeAdminPageSize}
           />
@@ -1471,7 +1471,7 @@ export function AdminManagement({ actorId }: { actorId: string }) {
               dateTime(log.createdAt),
             ])}
             pager={
-              <TablePaginator
+              <Paginator
                 label="log entries"
                 page={auditPageResult}
                 className="border-t"
@@ -1484,10 +1484,10 @@ export function AdminManagement({ actorId }: { actorId: string }) {
 
       {section === 'logins' && (
         <div className="grid gap-3">
-          <TablePageSizeControl
+          <PageSizeControl
             value={adminPageSize}
             sizes={ADMIN_PAGE_SIZES}
-            label="Login history entries per page"
+            ariaLabel="Login history entries per page"
             className="justify-end"
             onChange={changeAdminPageSize}
           />
@@ -1504,7 +1504,7 @@ export function AdminManagement({ actorId }: { actorId: string }) {
               entry.status,
             ])}
             pager={
-              <TablePaginator
+              <Paginator
                 label="login attempts"
                 page={loginPageResult}
                 className="border-t"
@@ -1524,10 +1524,10 @@ export function AdminManagement({ actorId }: { actorId: string }) {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <TablePageSizeControl
+            <PageSizeControl
               value={adminPageSize}
               sizes={ADMIN_PAGE_SIZES}
-              label="Active sessions per page"
+              ariaLabel="Active sessions per page"
               className="mb-3 justify-end"
               onChange={changeAdminPageSize}
             />
@@ -1569,7 +1569,7 @@ export function AdminManagement({ actorId }: { actorId: string }) {
                 </p>
               )}
             </div>
-            <TablePaginator
+            <Paginator
               label="active sessions"
               page={sessionsPageResult}
               className="mt-3 rounded-lg border border-slate-200"

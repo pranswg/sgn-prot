@@ -3,25 +3,27 @@ import { cn } from '@/lib/utils'
 import type { MemberPage } from '@/lib/memberDirectory'
 
 /**
- * Page navigation for one table or card list.
+ * The one paginator for every list in the app.
  *
- * The caller passes the already-sliced page (`paginate` result) and moves the
- * page number itself, so each table keeps its own independent position and this
- * stays a dumb renderer. The label is what the count reads out, e.g. "Showing
- * 1-10 of 42 log entries".
+ * The caller passes the already-sliced page (a `paginate` result from
+ * `lib/memberDirectory`) and moves the page number itself, so each list keeps
+ * its own independent position and this stays a dumb renderer. `label` is the
+ * noun phrase the count reads out, e.g. label "sessions" renders "Showing
+ * 1–10 of 42 sessions".
  *
- * The Master List's `SectionPaginator` is the member-directory-specific twin of
- * this; it hardcodes member wording and lives under `features/master-list/`, so
- * a feature outside that folder shares this one instead.
+ * Page sizes stay a per-surface choice via `PageSizeControl`'s `sizes` prop:
+ * the member directory offers 5–25 (`MEMBER_PAGE_SIZES`) while the
+ * Administration tables offer 10–100 (`ADMIN_PAGE_SIZES`). Those scales are
+ * deliberately different; the control itself is shared.
  */
-export function TablePaginator({
+export function Paginator<T>({
   label,
   page,
   className,
   onPageChange,
 }: {
   label: string
-  page: MemberPage<unknown>
+  page: MemberPage<T>
   className?: string
   onPageChange: (page: number) => void
 }) {
@@ -84,21 +86,22 @@ export function TablePaginator({
 }
 
 /**
- * Page-size control. The sizes are passed in because the Administration tables
- * offer a wider scale than the member directory.
+ * Shared page-size control. `sizes` is the surface's offered scale
+ * (`MEMBER_PAGE_SIZES` or `ADMIN_PAGE_SIZES`); `ariaLabel` names what a page
+ * holds, e.g. "Members per page".
  */
-export function TablePageSizeControl({
+export function PageSizeControl<T extends number>({
   value,
   sizes,
-  label,
+  ariaLabel,
   className,
   onChange,
 }: {
-  value: number
-  sizes: readonly number[]
-  label: string
+  value: T
+  sizes: readonly T[]
+  ariaLabel: string
   className?: string
-  onChange: (size: number) => void
+  onChange: (size: T) => void
 }) {
   return (
     <div className={cn('flex items-center gap-2', className)}>
@@ -107,7 +110,7 @@ export function TablePageSizeControl({
       </span>
       <div
         role="group"
-        aria-label={label}
+        aria-label={ariaLabel}
         className="flex items-center gap-0.5 rounded-lg border border-border bg-card p-0.5"
       >
         {sizes.map((size) => (

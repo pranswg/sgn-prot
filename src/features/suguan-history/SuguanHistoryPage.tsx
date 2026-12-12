@@ -3,14 +3,12 @@ import { toast } from 'sonner'
 import {
   CalendarPlus,
   Eye,
-  FileDown,
-  FileSpreadsheet,
-  FileText,
   Layers,
   MoreHorizontal,
   Pencil,
   Trash2,
 } from 'lucide-react'
+import { ExportMenu } from '@/components/ExportMenu'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -65,7 +63,7 @@ import { exportSuguanExcel } from '@/lib/suguanExport'
 import { suguanFileName } from '@/lib/suguanUtils'
 import { exportFileName } from '@/lib/exportNaming'
 import { exportSuguanPdf } from '@/features/suguan-builder/suguanPdfExport'
-import { buildOrganistaSuguanPdf } from '@/features/organista-suguan-maker/OrganistaSuguanMakerPage'
+import { buildOrganistaSuguanPdf } from '@/features/organista-suguan-maker/organistaSuguanPdf'
 import { buildOrganistaSuguanDocx } from '@/features/organista-suguan-maker/organistaSuguanDocx'
 import { organistaDateLabel } from '@/features/organista-suguan-maker/organistaDateLabel'
 import {
@@ -74,7 +72,7 @@ import {
   paginate,
   type MemberPageSize,
 } from '@/lib/memberDirectory'
-import { SectionPaginator } from '@/features/master-list/SectionPaginator'
+import { PageSizeControl, Paginator } from '@/components/Paginator'
 import type { Suguan } from '@/core/types/suguan'
 import type { OrganistaSuguanRecord } from '@/core/types/organistaSuguan'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -116,43 +114,6 @@ function createdAtTime(value: string): string {
         hour: 'numeric',
         minute: '2-digit',
       }).format(date)
-}
-
-function HistoryPageSizeControl({
-  value,
-  onChange,
-}: {
-  value: MemberPageSize
-  onChange: (size: MemberPageSize) => void
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-[0.6875rem] text-muted-foreground">
-        Rows to show
-      </span>
-      <div
-        role="group"
-        aria-label="History records per page"
-        className="flex items-center gap-0.5 rounded-lg border border-border bg-card p-0.5"
-      >
-        {MEMBER_PAGE_SIZES.map((size) => (
-          <button
-            key={size}
-            type="button"
-            aria-pressed={value === size}
-            onClick={() => onChange(size)}
-            className={`h-7 min-w-8 rounded-md px-2 text-xs font-medium tabular-nums transition-colors ${
-              value === size
-                ? 'bg-brand-navy-soft text-brand-navy'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-            }`}
-          >
-            {size}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
 }
 
 export function SuguanHistoryPage() {
@@ -541,8 +502,10 @@ export function SuguanHistoryPage() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <HistoryPageSizeControl
+        <PageSizeControl
           value={pageSize}
+          sizes={MEMBER_PAGE_SIZES}
+          ariaLabel="History records per page"
           onChange={(size) => {
             setPageSize(size)
             setPageNumber(1)
@@ -716,30 +679,38 @@ export function SuguanHistoryPage() {
                                 </>
                               )}
                               {canExportDocuments && (
-                                <>
-                                  <DropdownMenuItem
-                                    onClick={() => void exportSuguan(item.record, 'excel')}
-                                  >
-                                    <FileSpreadsheet className="size-4" />
-                                    Export Excel (.xlsx)
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    onClick={() => void exportSuguan(item.record, 'pdf')}
-                                  >
-                                    <FileDown className="size-4" />
-                                    Export PDF (.pdf)
-                                  </DropdownMenuItem>
-                                  {item.record.extraOccasion && (
-                                    <DropdownMenuItem
-                                      onClick={() =>
-                                        void exportSuguan(item.record, 'docx')
-                                      }
-                                    >
-                                      <FileText className="size-4" />
-                                      Export Word (.docx)
-                                    </DropdownMenuItem>
-                                  )}
-                                </>
+                                <ExportMenu
+                                  variant="items"
+                                  options={[
+                                    {
+                                      id: 'excel',
+                                      label: 'Export Excel',
+                                      format: 'excel',
+                                    },
+                                    {
+                                      id: 'pdf',
+                                      label: 'Export PDF',
+                                      format: 'pdf',
+                                    },
+                                    ...(item.record.extraOccasion
+                                      ? [
+                                          {
+                                            id: 'word',
+                                            label: 'Export Word',
+                                            format: 'word' as const,
+                                          },
+                                        ]
+                                      : []),
+                                  ]}
+                                  onExport={(option) =>
+                                    void exportSuguan(
+                                      item.record,
+                                      option.format === 'word'
+                                        ? 'docx'
+                                        : (option.format as 'excel' | 'pdf'),
+                                    )
+                                  }
+                                />
                               )}
                               {canExportDocuments && canDeleteSuguan && <DropdownMenuSeparator />}
                               {canDeleteSuguan && <DropdownMenuItem
@@ -783,24 +754,29 @@ export function SuguanHistoryPage() {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-52">
                               {canExportDocuments && (
-                                <>
-                                  <DropdownMenuItem
-                                    onClick={() =>
-                                      void exportOrganista(item.record, 'pdf')
-                                    }
-                                  >
-                                    <FileDown className="size-4" />
-                                    Export PDF (.pdf)
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    onClick={() =>
-                                      void exportOrganista(item.record, 'docx')
-                                    }
-                                  >
-                                    <FileText className="size-4" />
-                                    Export Word (.docx)
-                                  </DropdownMenuItem>
-                                </>
+                                <ExportMenu
+                                  variant="items"
+                                  options={[
+                                    {
+                                      id: 'pdf',
+                                      label: 'Export PDF',
+                                      format: 'pdf',
+                                    },
+                                    {
+                                      id: 'word',
+                                      label: 'Export Word',
+                                      format: 'word',
+                                    },
+                                  ]}
+                                  onExport={(option) =>
+                                    void exportOrganista(
+                                      item.record,
+                                      option.format === 'word'
+                                        ? 'docx'
+                                        : 'pdf',
+                                    )
+                                  }
+                                />
                               )}
                               {canExportDocuments && canDeleteSuguan && (
                                 <DropdownMenuSeparator />
@@ -825,7 +801,7 @@ export function SuguanHistoryPage() {
         </Table>
       </div>
 
-      <SectionPaginator
+      <Paginator
         label="history records"
         page={page}
         onPageChange={setPageNumber}

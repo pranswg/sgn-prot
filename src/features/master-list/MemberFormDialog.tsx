@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Check, UserPlus } from 'lucide-react'
 import { IdentityFormDialog } from '@/components/IdentityFormDialog'
@@ -116,34 +116,39 @@ export function MemberFormDialog({
   const [skipDuplicateCheck, setSkipDuplicateCheck] = useState(false)
   const duplicateActions = useDuplicateActions(() => onOpenChange(false))
 
-  useEffect(() => {
-    if (open) {
-      setDuplicateCandidates([])
-      setSkipDuplicateCheck(false)
-      setForm(
-        member
-          ? {
-              firstName: member.firstName,
-              middleName: member.middleName ?? '',
-              suffix: member.suffix ?? '',
-              lastName: member.lastName,
-              gender: member.gender,
-              voicePosition: isPnk
-                ? pnkVoices.some((voice) => voice.id === member.voicePosition)
-                  ? member.voicePosition
-                  : pnkDefaultVoiceId
-                : member.voicePosition,
-              membershipType: member.membershipType,
-              isActive: member.isActive,
-              assignedDutyRoleIds: member.assignedDutyRoleIds ?? [],
-            }
-          : emptyForm(
-              isPnk ? pnkDefaultVoiceId : undefined,
-              mangAawitRoleId ? [mangAawitRoleId] : [],
-            ),
-      )
-    }
-  }, [open, member, isPnk, pnkVoices, pnkDefaultVoiceId, mangAawitRoleId])
+  // Reset on the closed→open transition, during render, rather than in an
+  // effect: every open starts from the member being edited (or a blank form)
+  // with duplicate state cleared, and closing re-arms the reset.
+  const [wasOpen, setWasOpen] = useState(false)
+  if (open && !wasOpen) {
+    setWasOpen(true)
+    setDuplicateCandidates([])
+    setSkipDuplicateCheck(false)
+    setForm(
+      member
+        ? {
+            firstName: member.firstName,
+            middleName: member.middleName ?? '',
+            suffix: member.suffix ?? '',
+            lastName: member.lastName,
+            gender: member.gender,
+            voicePosition: isPnk
+              ? pnkVoices.some((voice) => voice.id === member.voicePosition)
+                ? member.voicePosition
+                : pnkDefaultVoiceId
+              : member.voicePosition,
+            membershipType: member.membershipType,
+            isActive: member.isActive,
+            assignedDutyRoleIds: member.assignedDutyRoleIds ?? [],
+          }
+        : emptyForm(
+            isPnk ? pnkDefaultVoiceId : undefined,
+            mangAawitRoleId ? [mangAawitRoleId] : [],
+          ),
+    )
+  } else if (!open && wasOpen) {
+    setWasOpen(false)
+  }
 
   const set = <K extends keyof MemberFormState>(
     field: K,

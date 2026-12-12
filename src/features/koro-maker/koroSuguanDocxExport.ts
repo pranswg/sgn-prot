@@ -1,0 +1,418 @@
+import type { FileChild } from 'docx'
+import type { KoroDocument, KoroTable } from '@/core/types/koro'
+import type { KoroRosterEntry, KoroSuguanVoiceSection } from '@/lib/koro'
+import type { VoicePosition } from '@/core/types/suguan'
+import { FONT_SIZE_PRESETS, docPaperDimensionsMm } from '@/lib/suguanUtils'
+import { suguanSheetAccent } from '@/lib/suguanExport'
+import {
+  balanceKoroVoiceSections,
+  buildKoroTableVoiceSections,
+  formatKoroTime,
+  koroDayLabel,
+} from '@/lib/koro'
+import { formatDateLongDate } from '@/lib/format'
+import {
+  exportFileName,
+  koroExportDocumentName,
+} from '@/lib/exportNaming'
+
+type PanelRow =
+  | { kind: 'voice'; section: KoroSuguanVoiceSection }
+  | { kind: 'member'; name: string; number: number }
+
+const toTwips = (mm: number) => Math.max(1, Math.round((mm * 1440) / 25.4))
+
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
+/**
+ * The Koro printed as a Choir Suguan sheet, in Word — the editable twin of
+ * `exportKoroAsSuguanPdf`: every table is its own sheet with its own date
+ * band and balanced voice panels, followed by the organist row and the
+ * signatory line.
+ */
+export async function exportKoroAsSuguanDocx(
+  document: KoroDocument,
+  members: KoroRosterEntry[],
+  voices: VoicePosition[] = [],
+  filename?: string,
+): Promise<void> {
+  const blob = await createKoroSuguanDocxBlob(document, members, voices)
+  downloadBlob(
+    blob,
+    filename ??
+      exportFileName(
+        koroExportDocumentName(document.title, 'suguan'),
+        'docx',
+      ),
+  )
+}
+
+export async function createKoroSuguanDocxBlob(
+  document: KoroDocument,
+  members: KoroRosterEntry[],
+  voices: VoicePosition[] = [],
+): Promise<Blob> {
+  const {
+    AlignmentType,
+    BorderStyle,
+    Document,
+    Packer,
+    PageOrientation,
+    Paragraph,
+    ShadingType,
+    Table,
+    TableCell,
+    TableLayoutType,
+    TableRow,
+    TextRun,
+    VerticalAlign,
+    WidthType,
+  } = await import('docx')
+
+  const dimensions = docPaperDimensionsMm({
+    paperSize: 'legal',
+    orientation: 'portrait',
+    margins: 'normal',
+    scaling: 'auto',
+    fontSize: 'normal',
+  })
+  const marginMm = 10
+  const contentWidthTwips = toTwips(dimensions.width - marginMm * 2)
+  const halfTwips = Math.floor(contentWidthTwips / 2)
+  const numberTwips = toTwips(9)
+  const signatureTwips = toTwips(20)
+  const nameTwips = halfTwips - numberTwips - signatureTwips
+  const columnWidths = [
+    numberTwips,
+    nameTwips,
+    signatureTwips,
+    numberTwips,
+    nameTwips,
+    signatureTwips,
+  ]
+
+  const title = document.title.trim() || 'SPECIAL OCCASION'
+  const fontPreset = FONT_SIZE_PRESETS[document.exportFontSize ?? 'large']
+  const fontScale =
+    fontPreset.bodyFontSize / FONT_SIZE_PRESETS.normal.bodyFontSize
+  const accent = suguanSheetAccent(document.group)
+  const organist = members.find(
+    (member) => member.id === document.organistMemberId,
+  )
+  const helvetica = 'Arial'
+  const times = 'Times New Roman'
+
+  const line = { style: BorderStyle.SINGLE, size: 4, color: '000000' }
+  const borders = {
+    top: line,
+    bottom: line,
+    left: line,
+    right: line,
+    insideHorizontal: line,
+    insideVertical: line,
+  }
+
+  const makeCell = (
+    text: string,
+    widthTwips: number,
+    settings: {
+      bold?: boolean
+      fill?: string
+      sizePt?: number
+      font?: string
+      align?: 'left' | 'center' | 'right'
+      columnSpan?: number
+    } = {},
+  ) =>
+    new TableCell({
+      width: { size: widthTwips, type: WidthType.DXA },
+      columnSpan: settings.columnSpan,
+      verticalAlign: VerticalAlign.CENTER,
+      margins: { top: 30, bottom: 30, left: 60, right: 60 },
+      shading: settings.fill
+        ? { type: ShadingType.CLEAR, fill: settings.fill.replace('#', '') }
+        : undefined,
+      borders,
+      children: [
+        new Paragraph({
+          alignment:
+            settings.align === 'left'
+              ? AlignmentType.LEFT
+              : settings.align === 'right'
+                ? AlignmentType.RIGHT
+                : AlignmentType.CENTER,
+          spacing: { before: 0, after: 0 },
+          children: text
+            ? [
+                new TextRun({
+                  text,
+                  bold: settings.bold,
+                  size: Math.round(
+                    (settings.sizePt ?? fontPreset.bodyFontSize) * 2,
+                  ),
+                  font: settings.font ?? helvetica,
+                }),
+              ]
+            : [],
+        }),
+      ],
+    })
+
+  type PanelCell = { text: string; bold?: boolean; align?: 'left' | 'center' }
+  const panelRow = (
+    left: PanelRow | undefined,
+    right: PanelRow | undefined,
+    rowHeightMm: number,
+  ) => {
+    const cellsFor = (row: PanelRow | undefined): PanelCell[] => {
+      if (row?.kind === 'voice') {
+        return [
+          { text: '' },
+          { text: row.section.label, bold: true, align: 'left' },
+          { text: '' },
+        ]
+      }
+      if (row?.kind === 'member') {
+        return [
+          { text: `${row.number}.` },
+          { text: row.name, align: 'left' },
+          { text: '' },
+        ]
+      }
+      return [{ text: '' }, { text: '' }, { text: '' }]
+    }
+    const widths = [numberTwips, nameTwips, signatureTwips]
+    return new TableRow({
+      cantSplit: true,
+      height: { value: toTwips(rowHeightMm), rule: 'atLeast' },
+      children: [...cellsFor(left), ...cellsFor(right)].map((cell, index) =>
+        makeCell(cell.text, widths[index % 3], {
+          bold: cell.bold,
+          align: cell.align,
+          sizePt: cell.bold
+            ? fontPreset.headerFontSize
+            : fontPreset.bodyFontSize,
+        }),
+      ),
+    })
+  }
+
+  const makeSheet = (table: KoroTable, firstPage: boolean): FileChild[] => {
+    const choirTitle = (table.title ?? '').trim() || 'PRINCIPAL CHOIR'
+    const dateLabel = table.date ? formatDateLongDate(table.date) : ''
+    const serviceDay = koroDayLabel(table.date)
+    const serviceTime =
+      (table.time ?? '').trim() || document.serviceTime?.trim() || '06:00'
+    const sections = buildKoroTableVoiceSections(table, members, voices)
+    const [leftSections, rightSections] = balanceKoroVoiceSections(sections)
+    const rowsForSections = (list: KoroSuguanVoiceSection[]): PanelRow[] =>
+      list.flatMap((section) => [
+        { kind: 'voice' as const, section },
+        ...section.members.map((name, index) => ({
+          kind: 'member' as const,
+          name,
+          number: index + 1,
+        })),
+      ])
+    const leftRows = rowsForSections(leftSections)
+    const rightRows = rowsForSections(rightSections)
+    const rowCount = Math.max(leftRows.length, rightRows.length, 1)
+
+    const heading = (text: string, sizePt: number, opts: { italic?: boolean; font?: string; pageBreakBefore?: boolean }) =>
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        pageBreakBefore: opts.pageBreakBefore,
+        spacing: { before: 0, after: 40 },
+        children: [
+          new TextRun({
+            text,
+            bold: true,
+            italics: opts.italic,
+            size: Math.round(sizePt * 2),
+            font: opts.font ?? helvetica,
+          }),
+        ],
+      })
+
+    const children: FileChild[] = [
+      heading('SUGUAN NG MGA MANG-AAWIT', fontPreset.titleFontSize, {
+        pageBreakBefore: !firstPage,
+      }),
+      heading(title.toUpperCase(), fontPreset.titleFontSize, {
+        italic: true,
+        font: times,
+      }),
+      heading(choirTitle.toUpperCase(), fontPreset.headerFontSize, {}),
+    ]
+
+    const dateBandWidths = [
+      Math.floor(contentWidthTwips * 0.4),
+      Math.floor(contentWidthTwips * 0.2),
+      contentWidthTwips -
+        Math.floor(contentWidthTwips * 0.4) -
+        Math.floor(contentWidthTwips * 0.2),
+    ]
+    children.push(
+      new Table({
+        width: { size: contentWidthTwips, type: WidthType.DXA },
+        columnWidths: dateBandWidths,
+        layout: TableLayoutType.FIXED,
+        borders,
+        rows: [
+          new TableRow({
+            cantSplit: true,
+            height: { value: toTwips(10 * fontScale), rule: 'atLeast' },
+            children: [
+              makeCell(`PETSA: ${dateLabel}`, dateBandWidths[0], {
+                bold: true,
+                fill: accent.pagtupadFill,
+                sizePt: fontPreset.headerFontSize,
+                align: 'left',
+              }),
+              makeCell(serviceDay.toUpperCase(), dateBandWidths[1], {
+                bold: true,
+                fill: accent.pagtupadFill,
+                sizePt: fontPreset.headerFontSize,
+              }),
+              makeCell(formatKoroTime(serviceTime), dateBandWidths[2], {
+                bold: true,
+                fill: accent.pagtupadFill,
+                sizePt: fontPreset.headerFontSize,
+                align: 'right',
+              }),
+            ],
+          }),
+        ],
+      }),
+    )
+
+    const headerLabels = ['Blg.', 'Pangalan', 'Lagda']
+    const rows: InstanceType<typeof TableRow>[] = [
+      new TableRow({
+        cantSplit: true,
+        height: { value: toTwips(7 * fontScale), rule: 'atLeast' },
+        children: [...headerLabels, ...headerLabels].map((label, index) =>
+          makeCell(label, columnWidths[index], {
+            bold: true,
+            sizePt: fontPreset.headerFontSize,
+          }),
+        ),
+      }),
+    ]
+    for (let index = 0; index < rowCount; index += 1) {
+      const left = leftRows[index]
+      const right = rightRows[index]
+      const isVoiceRow =
+        left?.kind === 'voice' || right?.kind === 'voice'
+      rows.push(
+        panelRow(left, right, (isVoiceRow ? 6 : 5.8) * fontScale),
+      )
+    }
+    rows.push(
+      panelRow(
+        {
+          kind: 'voice',
+          section: { voicePosition: '', label: 'ORGANISTA', members: [] },
+        },
+        undefined,
+        6 * fontScale,
+      ),
+    )
+    rows.push(
+      panelRow(
+        {
+          kind: 'member',
+          name: organist ? `${organist.lastName}, ${organist.firstName}` : '',
+          number: 1,
+        },
+        undefined,
+        5.8 * fontScale,
+      ),
+    )
+
+    const signatureCell = (label: string) =>
+      new TableCell({
+        width: { size: halfTwips, type: WidthType.DXA },
+        columnSpan: 3,
+        verticalAlign: VerticalAlign.BOTTOM,
+        margins: { top: 60, bottom: 60, left: 80, right: 80 },
+        borders,
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: Math.round(14 * fontScale * 20), after: 40 },
+            border: {
+              top: { style: BorderStyle.SINGLE, size: 4, color: '000000' },
+            },
+            children: [
+              new TextRun({
+                text: label,
+                size: Math.round(fontPreset.smallFontSize * 2),
+                font: helvetica,
+              }),
+            ],
+          }),
+        ],
+      })
+    rows.push(
+      new TableRow({
+        cantSplit: true,
+        height: { value: toTwips(17 * fontScale), rule: 'atLeast' },
+        children: [
+          signatureCell('PANGULONG MANG-AAWIT'),
+          signatureCell('DESTINADO'),
+        ],
+      }),
+    )
+
+    children.push(
+      new Table({
+        width: { size: contentWidthTwips, type: WidthType.DXA },
+        columnWidths,
+        layout: TableLayoutType.FIXED,
+        borders,
+        rows,
+      }),
+    )
+    return children
+  }
+
+  const children: FileChild[] = []
+  document.tables.forEach((table, index) => {
+    children.push(...makeSheet(table, index === 0))
+  })
+
+  const doc = new Document({
+    sections: [
+      {
+        properties: {
+          page: {
+            size: {
+              width: toTwips(dimensions.width),
+              height: toTwips(dimensions.height),
+              orientation: PageOrientation.PORTRAIT,
+            },
+            margin: {
+              top: toTwips(marginMm),
+              bottom: toTwips(marginMm),
+              left: toTwips(marginMm),
+              right: toTwips(marginMm),
+            },
+          },
+        },
+        children,
+      },
+    ],
+  })
+
+  return Packer.toBlob(doc)
+}

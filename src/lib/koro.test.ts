@@ -378,6 +378,21 @@ test('normalizing keeps a table that already owns its date and time', () => {
   assert.equal(normalized.tables[0].time, '7:30PM')
 })
 
+test('normalizing seeds a legacy document organist into tables without one', () => {
+  const document = createKoroDocument()
+  document.organistMemberId = 'francis'
+  const normalized = normalizeKoroDocument(document)
+  assert.equal(normalized.tables[0].organistMemberId, 'francis')
+})
+
+test('normalizing keeps a table organist that was explicitly cleared', () => {
+  const document = createKoroDocument()
+  document.organistMemberId = 'francis'
+  document.tables[0].organistMemberId = ''
+  const normalized = normalizeKoroDocument(document)
+  assert.equal(normalized.tables[0].organistMemberId, '')
+})
+
 test('per-table voice sections only read that table', () => {
   const document = createKoroDocument()
   const first = document.tables[0]

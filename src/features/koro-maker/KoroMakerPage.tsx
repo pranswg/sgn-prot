@@ -168,6 +168,12 @@ export function KoroMakerPage() {
   const organistCandidates = availableMembers.filter(
     (entry): entry is Member => entry.membershipType !== undefined,
   ).filter((member) => memberIsOrganist(member, dutyRoles))
+  const organistOptions = organistCandidates.map((member) => ({
+    id: member.id,
+    label: member.lastName.trim()
+      ? `${member.lastName.trim()}, ${member.firstName.trim()}`
+      : member.firstName,
+  }))
   const toggleSelectedMember = (memberId: string) =>
     setSelectedMemberIds((current) => {
       const next = new Set(current)
@@ -761,31 +767,6 @@ export function KoroMakerPage() {
             </SelectContent>
           </Select>
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="koro-organist">Organist</Label>
-          <Select
-            value={document.organistMemberId || 'none'}
-            onValueChange={(value) =>
-              updateDocument(document.id, {
-                organistMemberId: value === 'none' ? '' : value,
-              })
-            }
-          >
-            <SelectTrigger id="koro-organist" className="h-9 w-full">
-              <SelectValue placeholder="Select organist" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">No organist</SelectItem>
-              {organistCandidates.map((member) => (
-                <SelectItem key={member.id} value={member.id}>
-                  {member.lastName.trim()
-                    ? `${member.lastName.trim()}, ${member.firstName.trim()}`
-                    : member.firstName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 sm:col-span-2 xl:col-span-4">
           <Button
             type="button"
@@ -917,6 +898,13 @@ export function KoroMakerPage() {
                   onTitleChange={(title) => patchTable(table.id, { title })}
                   onDateChange={(date) => patchTable(table.id, { date })}
                   onTimeChange={(time) => patchTable(table.id, { time })}
+                  organistMemberId={
+                    table.organistMemberId ?? document.organistMemberId ?? ''
+                  }
+                  organistOptions={organistOptions}
+                  onOrganistChange={(organistMemberId) =>
+                    patchTable(table.id, { organistMemberId })
+                  }
                   onAddRow={() => updateTable(table.id, addKoroRow)}
                   onAddSeat={(rowId) =>
                     updateTable(table.id, (current) =>

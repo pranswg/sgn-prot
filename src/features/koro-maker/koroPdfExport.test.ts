@@ -34,6 +34,17 @@ const members: Member[] = [
     dateAdded: '2026-01-01',
     positions: [],
   },
+  {
+    id: 'organist-1',
+    firstName: 'Francis',
+    lastName: 'Garcia',
+    gender: 'male',
+    voicePosition: 'tenor',
+    membershipType: 'organista',
+    isActive: true,
+    dateAdded: '2026-01-01',
+    positions: [],
+  },
 ]
 
 function documentWithSopranoMembers(): KoroDocument {
@@ -69,4 +80,19 @@ test('Suguan PDF preview keeps combined soprano heading and last-name-first name
   assert.match(pdfContent, /\(Biolango, Silvanny\)/)
   assert.doesNotMatch(pdfContent, /\(SOPRANO 1\)|\(SOPRANO 2\)/)
   assert.doesNotMatch(pdfContent, /0(?:\.0*)?\s+0(?:\.0*)?\s+0(?:\.0*)?\s+rg/)
+})
+
+test("Suguan PDF prints the Organista section only on tables that have an organist", async () => {
+  const document = documentWithSopranoMembers()
+  document.tables[0].organistMemberId = 'organist-1'
+  document.tables.push({
+    ...document.tables[0],
+    id: 'second-table',
+    organistMemberId: '',
+  })
+  const pdf = await exportKoroAsSuguanPdf(document, members, voices, 'preview')
+  assert.ok(pdf instanceof Blob)
+  const pdfContent = await pdf.text()
+  assert.equal(pdfContent.split('ORGANISTA').length - 1, 1)
+  assert.match(pdfContent, /\(Garcia, Francis\)/)
 })

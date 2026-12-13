@@ -3,6 +3,13 @@ import { Copy, Minus, Plus, GripVertical, Rows3, Trash2, Wand2 } from 'lucide-re
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { koroVoiceColor } from '@/lib/koro'
 import type { KoroRosterEntry } from '@/lib/koro'
@@ -31,6 +38,10 @@ interface KoroTableCardProps {
   onTitleChange: (title: string) => void
   onDateChange: (date: string) => void
   onTimeChange: (time: string) => void
+  /** This table's organist member id, or '' for none (no Organista section). */
+  organistMemberId: string
+  organistOptions: { id: string; label: string }[]
+  onOrganistChange: (memberId: string) => void
   onAddRow: () => void
   onRemoveRow: (rowId: string) => void
   onAddSeat: (rowId: string) => void
@@ -128,6 +139,9 @@ export function KoroTableCard({
   onTitleChange,
   onDateChange,
   onTimeChange,
+  organistMemberId,
+  organistOptions,
+  onOrganistChange,
   onAddRow,
   onRemoveRow,
   onAddSeat,
@@ -433,6 +447,35 @@ export function KoroTableCard({
             value={table.time}
             onChange={(event) => onTimeChange(event.target.value)}
           />
+        </div>
+        <div className="grid gap-1.5 sm:col-span-2">
+          <Label
+            htmlFor={`koro-table-organist-${table.id}`}
+            className="text-xs text-muted-foreground"
+          >
+            Organist
+          </Label>
+          <Select
+            value={organistMemberId || 'none'}
+            onValueChange={(value) =>
+              onOrganistChange(value === 'none' ? '' : value)
+            }
+          >
+            <SelectTrigger
+              id={`koro-table-organist-${table.id}`}
+              className="h-9 w-full"
+            >
+              <SelectValue placeholder="No organist" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No organist</SelectItem>
+              {organistOptions.map((option) => (
+                <SelectItem key={option.id} value={option.id}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 

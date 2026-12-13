@@ -105,11 +105,12 @@ export async function createKoroSuguanDocxBlob(
   const fontScale =
     fontPreset.bodyFontSize / FONT_SIZE_PRESETS.normal.bodyFontSize
   const accent = suguanSheetAccent(document.group)
-  const organist = members.find(
-    (member) => member.id === document.organistMemberId,
-  )
-  const helvetica = 'Arial'
-  const times = 'Times New Roman'
+  const organistForTable = (table: KoroTable) =>
+    members.find(
+      (member) =>
+        member.id ===
+        (table.organistMemberId ?? document.organistMemberId ?? ''),
+    )
 
   const line = { style: BorderStyle.SINGLE, size: 4, color: '000000' }
   const borders = {
@@ -128,7 +129,6 @@ export async function createKoroSuguanDocxBlob(
       bold?: boolean
       fill?: string
       sizePt?: number
-      font?: string
       align?: 'left' | 'center' | 'right'
       columnSpan?: number
     } = {},
@@ -159,7 +159,6 @@ export async function createKoroSuguanDocxBlob(
                   size: Math.round(
                     (settings.sizePt ?? fontPreset.bodyFontSize) * 2,
                   ),
-                  font: settings.font ?? helvetica,
                 }),
               ]
             : [],
@@ -226,8 +225,9 @@ export async function createKoroSuguanDocxBlob(
     const leftRows = rowsForSections(leftSections)
     const rightRows = rowsForSections(rightSections)
     const rowCount = Math.max(leftRows.length, rightRows.length, 1)
+    const organist = organistForTable(table)
 
-    const heading = (text: string, sizePt: number, opts: { italic?: boolean; font?: string; pageBreakBefore?: boolean }) =>
+    const heading = (text: string, sizePt: number, opts: { pageBreakBefore?: boolean }) =>
       new Paragraph({
         alignment: AlignmentType.CENTER,
         pageBreakBefore: opts.pageBreakBefore,
@@ -236,9 +236,7 @@ export async function createKoroSuguanDocxBlob(
           new TextRun({
             text,
             bold: true,
-            italics: opts.italic,
             size: Math.round(sizePt * 2),
-            font: opts.font ?? helvetica,
           }),
         ],
       })
@@ -247,10 +245,7 @@ export async function createKoroSuguanDocxBlob(
       heading('SUGUAN NG MGA MANG-AAWIT', fontPreset.titleFontSize, {
         pageBreakBefore: !firstPage,
       }),
-      heading(title.toUpperCase(), fontPreset.titleFontSize, {
-        italic: true,
-        font: times,
-      }),
+      heading(title.toUpperCase(), fontPreset.titleFontSize, {}),
       heading(choirTitle.toUpperCase(), fontPreset.headerFontSize, {}),
     ]
 
@@ -317,27 +312,29 @@ export async function createKoroSuguanDocxBlob(
         panelRow(left, right, (isVoiceRow ? 6 : 5.8) * fontScale),
       )
     }
-    rows.push(
-      panelRow(
-        {
-          kind: 'voice',
-          section: { voicePosition: '', label: 'ORGANISTA', members: [] },
-        },
-        undefined,
-        6 * fontScale,
-      ),
-    )
-    rows.push(
-      panelRow(
-        {
-          kind: 'member',
-          name: organist ? `${organist.lastName}, ${organist.firstName}` : '',
-          number: 1,
-        },
-        undefined,
-        5.8 * fontScale,
-      ),
-    )
+    if (organist) {
+      rows.push(
+        panelRow(
+          {
+            kind: 'voice',
+            section: { voicePosition: '', label: 'ORGANISTA', members: [] },
+          },
+          undefined,
+          6 * fontScale,
+        ),
+      )
+      rows.push(
+        panelRow(
+          {
+            kind: 'member',
+            name: `${organist.lastName}, ${organist.firstName}`,
+            number: 1,
+          },
+          undefined,
+          5.8 * fontScale,
+        ),
+      )
+    }
 
     const signatureCell = (label: string) =>
       new TableCell({
@@ -357,7 +354,6 @@ export async function createKoroSuguanDocxBlob(
               new TextRun({
                 text: label,
                 size: Math.round(fontPreset.smallFontSize * 2),
-                font: helvetica,
               }),
             ],
           }),

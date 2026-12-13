@@ -64,6 +64,22 @@ test('suguan Word export creates a document blob', async () => {
   assert.ok(blob.size > 0)
 })
 
+test('suguan Word export handles mixed per-table organists', async () => {
+  const document = documentWithOrgan()
+  document.tables[0].organistMemberId = 'francis'
+  document.tables.push({
+    ...document.tables[0],
+    id: 'second-table',
+    organistMemberId: '',
+  })
+  const blob = await createKoroSuguanDocxBlob(document, members, voices)
+  assert.equal(
+    blob.type,
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  )
+  assert.ok(blob.size > 0)
+})
+
 test('suguan Word export survives an empty document', async () => {
   const document = createKoroDocument()
   document.title = ''

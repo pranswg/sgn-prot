@@ -115,6 +115,8 @@ export function createKoroTable(
     title,
     date: meta.date ?? '',
     time: meta.time ?? '',
+    // organistMemberId stays unset here: exports fall back to the legacy
+    // document-level organist until the table gets its own (possibly '').
     rows: rowColumns.map((count) => createKoroRow(count)),
   }
 }
@@ -339,11 +341,22 @@ export function addKoroRow(table: KoroTable): KoroTable {
 export function normalizeKoroDocument(document: KoroDocument): KoroDocument {
   const tables = document.tables.map((table) => {
     const loose = table as KoroTable & { date?: string; time?: string }
-    return {
+    const normalized: KoroTable = {
       ...loose,
       date: loose.date ?? document.date ?? '',
       time: loose.time ?? document.serviceTime ?? '',
     }
+    // Legacy documents only carried a document-level organist; seed it into
+    // every table that predates the per-table field so their exports keep
+    // printing the same Organista section. Tables with no organist anywhere
+    // stay field-less, and an explicitly cleared '' is preserved.
+    const organistMemberId =
+      loose.organistMemberId ??
+      (document.organistMemberId?.trim() ? document.organistMemberId : undefined)
+    if (organistMemberId !== undefined) {
+      normalized.organistMemberId = organistMemberId
+    }
+    return normalized
   })
   return { ...document, tables }
 }

@@ -76,12 +76,12 @@ export async function exportKoroTablePdf(
   const localeLabel = (options.localeName ?? '').trim()
   const heading = localeLabel ? `${localeLabel} CHOIR`.toUpperCase() : 'CHOIR'
   const occasion = document.title.trim()
-  const organist = members.find(
-    (member) => member.id === document.organistMemberId,
-  )
-  const organistName = organist
-    ? `${organist.firstName} ${organist.lastName}`.trim()
-    : ''
+  const organistNameForTable = (table: KoroTable) => {
+    const member = memberById.get(
+      table.organistMemberId ?? document.organistMemberId ?? '',
+    )
+    return member ? `${member.firstName} ${member.lastName}`.trim() : ''
+  }
 
   const pdf = new jsPDF({
     orientation: 'landscape',
@@ -89,7 +89,9 @@ export async function exportKoroTablePdf(
     format: [pageWidth, pageHeight],
   })
   let y = margin
-  let organistDrawn = false
+  // Tables whose organist line already printed, so a continuation page does
+  // not repeat it (the per-table successor of the old document-wide flag).
+  const organistPrintedFor = new Set<string>()
 
   /** Shrink a single-line label until it fits the content width. */
   const fitLine = (text: string, startSizePt: number, maxWidthMm: number) =>
@@ -153,7 +155,7 @@ export async function exportKoroTablePdf(
       contentWidth,
     )
     let height = Math.max(6, size * 0.54) + 1.5
-    if (organistName && !organistDrawn) {
+    if (organistNameForTable(table) && !organistPrintedFor.has(table.id)) {
       const organistSize = Math.max(7.5, Math.min(12, 10 * fontScale))
       height += organistSize * 0.56
     }
@@ -172,9 +174,11 @@ export async function exportKoroTablePdf(
     pdf.text(label, pageWidth / 2, y + size * 0.34, { align: 'center' })
     y += Math.max(6, size * 0.54)
 
-    // The organist belongs to the document, so it prints once, under the first
-    // table's line, and never repeats on a continuation page.
-    if (organistName && !organistDrawn) {
+    // Each table carries its own organist: the line prints under that
+    // table's service line (only when it has one) and never repeats on a
+    // continuation page.
+    const organistName = organistNameForTable(table)
+    if (organistName && !organistPrintedFor.has(table.id)) {
       const organistSize = Math.max(7.5, Math.min(12, 10 * fontScale))
       pdf.setFont('times', 'italic')
       pdf.setFontSize(fitLine(`ORGANIST: ${organistName}`, organistSize, contentWidth))
@@ -182,7 +186,7 @@ export async function exportKoroTablePdf(
         align: 'center',
       })
       y += organistSize * 0.56
-      organistDrawn = true
+      organistPrintedFor.add(table.id)
     }
     y += 1.5
   }

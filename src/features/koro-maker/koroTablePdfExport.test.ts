@@ -229,6 +229,27 @@ test('a service line is not stranded at a page foot when its first row breaks ov
   assert.equal(text.split('10:00AM').length - 1, 1)
 })
 
+test('each table prints its own organist line, and none when it has no organist', async () => {
+  const document = documentWithSeats()
+  document.tables[0].organistMemberId = 'francis'
+  document.tables.push({
+    ...document.tables[0],
+    id: 'second-table',
+    time: '10:00',
+    organistMemberId: 'kim',
+  })
+  document.tables.push({
+    ...document.tables[0],
+    id: 'third-table',
+    time: '18:00',
+    organistMemberId: '',
+  })
+  const text = await pdfText(document)
+  assert.match(text, /ORGANIST: Francis William Garcia/)
+  assert.match(text, /ORGANIST: Kim Arancillo/)
+  assert.equal(text.split('ORGANIST:').length - 1, 2)
+})
+
 test('an empty date and title still produce a printable sheet', async () => {
   const document = createKoroDocument()
   document.title = ''

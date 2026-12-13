@@ -127,12 +127,12 @@ export async function createKoroTableDocxBlob(
   const localeLabel = (options.localeName ?? '').trim()
   const heading = localeLabel ? `${localeLabel} CHOIR`.toUpperCase() : 'CHOIR'
   const occasion = document.title.trim()
-  const organist = members.find(
-    (member) => member.id === document.organistMemberId,
-  )
-  const organistName = organist
-    ? `${organist.firstName} ${organist.lastName}`.trim()
-    : ''
+  const organistNameForTable = (table: KoroTable) => {
+    const member = memberById.get(
+      table.organistMemberId ?? document.organistMemberId ?? '',
+    )
+    return member ? `${member.firstName} ${member.lastName}`.trim() : ''
+  }
   const font = 'Times New Roman'
 
   const line = {
@@ -319,7 +319,7 @@ export async function createKoroTableDocxBlob(
     )
   }
 
-  document.tables.forEach((table, tableIndex) => {
+  document.tables.forEach((table) => {
     const title = (table.title ?? '').trim() || 'KORO'
     const day = koroDayLabel(table.date).toUpperCase()
     const time = formatKoroTime(table.time ?? '')
@@ -340,7 +340,8 @@ export async function createKoroTableDocxBlob(
         ],
       }),
     )
-    if (organistName && tableIndex === 0) {
+    const organistName = organistNameForTable(table)
+    if (organistName) {
       children.push(
         new Paragraph({
           alignment: AlignmentType.CENTER,

@@ -24,6 +24,18 @@ function hexToRgb(hex: string): [number, number, number] {
   ]
 }
 
+async function fetchAsBase64(url: string): Promise<string> {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`Failed to load font asset (${res.status})`)
+  const data = new Uint8Array(await res.arrayBuffer())
+  let binary = ''
+  for (let i = 0; i < data.length; i += 0x8000) {
+    const chunk = data.subarray(i, i + 0x8000)
+    binary += Array.from(chunk, (c) => String.fromCharCode(c)).join('')
+  }
+  return btoa(binary)
+}
+
 type PanelRow =
   | { kind: 'voice'; section: KoroSuguanVoiceSection }
   | { kind: 'member'; name: string; number: number }
@@ -61,9 +73,12 @@ export async function exportKoroAsSuguanPdf(
     fontPreset.bodyFontSize / FONT_SIZE_PRESETS.normal.bodyFontSize
   const accent = suguanSheetAccent(document.group)
   const serviceFill = hexToRgb(accent.pagtupadFill)
-  const organist = members.find(
-    (member) => member.id === document.organistMemberId,
-  )
+  const organistForTable = (table: KoroTable) =>
+    members.find(
+      (member) =>
+        member.id ===
+        (table.organistMemberId ?? document.organistMemberId ?? ''),
+    )
 
   const pdf = new jsPDF({
     orientation: 'portrait',
@@ -72,6 +87,32 @@ export async function exportKoroAsSuguanPdf(
   })
   pdf.setLineWidth(0.2)
   pdf.setDrawColor(0, 0, 0)
+
+  // Match the AWS Choir Suguan sheet font: embed Inter when the assets are
+  // reachable (browser), and fall back to jsPDF's built-ins otherwise (the
+  // Node test runner has no asset server to fetch them from).
+  let sheetFont: string | null = null
+  try {
+    const regularUrl = (
+      await import('@/assets/fonts/Inter-Regular.ttf?url')
+    ).default as string
+    const boldUrl = (await import('@/assets/fonts/Inter-Bold.ttf?url'))
+      .default as string
+    const [regularB64, boldB64] = await Promise.all([
+      fetchAsBase64(regularUrl),
+      fetchAsBase64(boldUrl),
+    ])
+    pdf.addFileToVFS('Inter-Regular.ttf', regularB64)
+    pdf.addFont('Inter-Regular.ttf', 'SuguanSheet', 'normal')
+    pdf.addFileToVFS('Inter-Bold.ttf', boldB64)
+    pdf.addFont('Inter-Bold.ttf', 'SuguanSheet', 'bold')
+    sheetFont = 'SuguanSheet'
+  } catch {
+    sheetFont = null
+  }
+  const FONT = sheetFont ?? 'helvetica'
+  const TITLE_FONT = sheetFont ?? 'times'
+  const TITLE_STYLE = sheetFont ? 'bold' : 'italic'
   const centerX = pageWidth / 2
 
   const rowsForSections = (sections: KoroSuguanVoiceSection[]): PanelRow[] =>
@@ -96,6 +137,7 @@ export async function exportKoroAsSuguanPdf(
     const [leftSections, rightSections] = balanceKoroVoiceSections(sections)
     const leftRows = rowsForSections(leftSections)
     const rightRows = rowsForSections(rightSections)
+    const organist = organistForTable(table)
 
     const headingHeight = 18 * fontScale
     const dateBandHeight = 10 * fontScale
@@ -103,7 +145,7 @@ export async function exportKoroAsSuguanPdf(
     const voiceRowHeight = 6 * fontScale
     const memberRowHeight = 5.8 * fontScale
     const signatureHeight = 17 * fontScale
-    const organistHeight = voiceRowHeight + memberRowHeight
+    const organistHeight = organist ? voiceRowHeight + memberRowHeight : 0
     const rowCount = Math.max(leftRows.length, rightRows.length, 1)
     const contentHeight =
       headingHeight +
@@ -125,18 +167,18 @@ export async function exportKoroAsSuguanPdf(
 
     let y = margin
 
-    pdf.setFont('helvetica', 'bold')
+    pdf.setFont(FONT, 'bold')
     pdf.setFontSize(Math.max(6, fontPreset.titleFontSize * scale))
     pdf.text('SUGUAN NG MGA MANG-AAWIT', centerX, y + 6 * scale, {
       align: 'center',
     })
-    pdf.setFont('times', 'italic')
+    pdf.setFont(TITLE_FONT, TITLE_STYLE)
     pdf.setFontSize(Math.max(6, fontPreset.titleFontSize * scale))
     pdf.text(title.toUpperCase(), centerX, y + 12 * scale, {
       align: 'center',
       maxWidth: containerWidth - 8,
     })
-    pdf.setFont('helvetica', 'bold')
+    pdf.setFont(FONT, 'bold')
     pdf.setFontSize(Math.max(6, fontPreset.headerFontSize * scale))
     pdf.text(choirTitle.toUpperCase(), centerX, y + 18 * scale, {
       align: 'center',
@@ -166,11 +208,11 @@ export async function exportKoroAsSuguanPdf(
       }
 
       if (row?.kind === 'voice') {
-        pdf.setFont('helvetica', 'bold')
+        pdf.setFont(FONT, 'bold')
         pdf.setFontSize(Math.max(6, fontPreset.headerFontSize * scale))
         pdf.text(row.section.label, x + numberWidth + 2, y + rowHeight * 0.68)
       } else if (row?.kind === 'member') {
-        pdf.setFont('helvetica', 'normal')
+        pdf.setFont(FONT, 'normal')
         pdf.setFontSize(Math.max(6, fontPreset.bodyFontSize * scale))
         pdf.text(`${row.number}.`, x + numberWidth / 2, y + rowHeight * 0.68, {
           align: 'center',
@@ -190,7 +232,7 @@ export async function exportKoroAsSuguanPdf(
     }
 
     drawCell(margin, containerWidth, scaledDateBand, serviceFill)
-    pdf.setFont('helvetica', 'bold')
+    pdf.setFont(FONT, 'bold')
     pdf.setFontSize(Math.max(6, fontPreset.headerFontSize * scale))
     pdf.text(`PETSA: ${dateLabel}`, margin + 3, y + scaledDateBand * 0.65)
     pdf.text(serviceDay.toUpperCase(), centerX, y + scaledDateBand * 0.65, {
@@ -210,7 +252,7 @@ export async function exportKoroAsSuguanPdf(
       let cellX = x
       for (let index = 0; index < widths.length; index++) {
         drawCell(cellX, widths[index], scaledColumnHeader, [255, 255, 255])
-        pdf.setFont('helvetica', 'bold')
+        pdf.setFont(FONT, 'bold')
         pdf.setFontSize(Math.max(6, fontPreset.headerFontSize * scale))
         pdf.text(
           labels[index],
@@ -237,31 +279,33 @@ export async function exportKoroAsSuguanPdf(
       y += rowHeight
     }
 
-    const organistHeader: PanelRow = {
-      kind: 'voice',
-      section: { voicePosition: '', label: 'ORGANISTA', members: [] },
+    if (organist) {
+      const organistHeader: PanelRow = {
+        kind: 'voice',
+        section: { voicePosition: '', label: 'ORGANISTA', members: [] },
+      }
+      drawPanelRow(margin, organistHeader, scaledOrganistVoice)
+      drawPanelRow(margin + halfWidth, undefined, scaledOrganistVoice)
+      y += scaledOrganistVoice
+      drawPanelRow(
+        margin,
+        {
+          kind: 'member',
+          name: `${organist.lastName}, ${organist.firstName}`,
+          number: 1,
+        },
+        scaledOrganistMember,
+      )
+      drawPanelRow(margin + halfWidth, undefined, scaledOrganistMember)
+      y += scaledOrganistMember
     }
-    drawPanelRow(margin, organistHeader, scaledOrganistVoice)
-    drawPanelRow(margin + halfWidth, undefined, scaledOrganistVoice)
-    y += scaledOrganistVoice
-    drawPanelRow(
-      margin,
-      {
-        kind: 'member',
-        name: organist ? `${organist.lastName}, ${organist.firstName}` : '',
-        number: 1,
-      },
-      scaledOrganistMember,
-    )
-    drawPanelRow(margin + halfWidth, undefined, scaledOrganistMember)
-    y += scaledOrganistMember
 
     const signatureHalf = containerWidth / 2
     const signatoryNames = ['PANGULONG MANG-AAWIT', 'DESTINADO']
     for (let index = 0; index < signatoryNames.length; index++) {
       const x = margin + index * signatureHalf
       drawCell(x, signatureHalf, scaledSignature, [255, 255, 255])
-      pdf.setFont('helvetica', 'normal')
+      pdf.setFont(FONT, 'normal')
       pdf.setFontSize(Math.max(6, fontPreset.smallFontSize * scale))
       pdf.text(
         signatoryNames[index],

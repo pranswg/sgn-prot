@@ -300,9 +300,9 @@ test('weekScheduleSections builds the whole detected week and keeps assignments 
   assert.equal(sections.length, 6)
   const wed = sections.find((s) => s.scheduleKey === 'miyerkules-7pm')
   const sunAm = sections.find(
-    (s) => s.scheduleKey === 'linggo-6am' && s.scheduleDate === '2026-09-27',
+    (s) => s.scheduleKey === 'linggo-6am' && s.scheduleDate === '2026-10-04',
   )
-  assert.equal(wed?.scheduleDate, '2026-09-23')
+  assert.equal(wed?.scheduleDate, '2026-09-30')
   // The midweek slot survived the date change, carrying its roster and id.
   assert.equal(wed?.id, 'old-miyerkules')
   assert.deepEqual(wed?.assignments, [assignment('m1', 'soprano')])
@@ -323,7 +323,7 @@ test('weekScheduleSections honours a custom worship time added in Settings', () 
   )
   assert.equal(sections.length, 7)
   const custom = sections.find((s) => s.scheduleKey === 'miyerkules-8pm')
-  assert.equal(custom?.scheduleDate, '2026-09-23')
+  assert.equal(custom?.scheduleDate, '2026-09-30')
   assert.equal(custom?.scheduleTime, '8:00 PM')
 })
 

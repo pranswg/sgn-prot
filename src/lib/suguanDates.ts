@@ -247,9 +247,16 @@ export type WorshipWeek = {
 
 /**
  * The single worship week for the Organist Suguan: the calendar week
- * (Monday–Sunday) that contains the rehearsal date, expanded to its Wednesday,
+ * (Monday–Sunday) that the rehearsal prepares, expanded to its Wednesday,
  * Thursday, Saturday and Sunday. One Pagsasanay date therefore resolves the
  * whole week's services without any per-day selectors.
+ *
+ * A Saturday or Sunday rehearsal belongs to the *following* week: those
+ * days are already this week's Pagtupad, and Pagsasanay is preparation for
+ * the upcoming services — the same rule `nextWeekendWorshipBlock` applies
+ * to weekend choirs. So a Saturday 2026-12-12 rehearsal resolves to the
+ * week of Wed 2026-12-16 … Sun 2026-12-20, not the week containing it.
+ * Weekday (Mon–Fri) rehearsals resolve the containing week as before.
  *
  * @returns `null` when `rehearsalDate` is not a usable `YYYY-MM-DD` key.
  */
@@ -257,7 +264,12 @@ export function worshipWeekFromRehearsal(
   rehearsalDate: string,
 ): WorshipWeek | null {
   if (!isDateKey(rehearsalDate)) return null
-  const monday = shiftKey(rehearsalDate, -((weekdayOf(rehearsalDate) + 6) % 7))
+  const weekday = weekdayOf(rehearsalDate)
+  const rollForward = weekday === SATURDAY || weekday === SUNDAY ? 7 : 0
+  const monday = shiftKey(
+    rehearsalDate,
+    rollForward - ((weekday + 6) % 7),
+  )
   return {
     wednesday: shiftKey(monday, 2),
     thursday: shiftKey(monday, 3),
@@ -274,18 +286,19 @@ export type DatedWorshipSchedule = {
 }
 
 /**
- * Every configured worship schedule of the calendar week containing
- * `rehearsalDate`, resolved to its concrete date. One Pagsasanay date therefore
- * yields the whole week's service slots — Wednesday and Thursday midweek,
- * Saturday and Sunday weekend — ordered by date then time, e.g. for a training
- * on Saturday 2026-09-26:
+ * Every configured worship schedule of the worship week prepared by
+ * `rehearsalDate` (see `worshipWeekFromRehearsal` for the weekend rollover),
+ * resolved to its concrete date. One Pagsasanay date therefore yields the
+ * whole week's service slots — Wednesday and Thursday midweek, Saturday and
+ * Sunday weekend — ordered by date then time, e.g. for a training on
+ * Saturday 2026-09-26, which rolls into the upcoming week:
  *
- *   MIYERKULES 7:00 PM -> 2026-09-23
- *   HUWEBES 6:00 AM    -> 2026-09-24
- *   HUWEBES 7:00 PM    -> 2026-09-24
- *   SABADO 6:00 PM     -> 2026-09-26
- *   LINGGO 6:00 AM     -> 2026-09-27
- *   LINGGO 10:00 AM    -> 2026-09-27
+ *   MIYERKULES 7:00 PM -> 2026-09-30
+ *   HUWEBES 6:00 AM    -> 2026-10-01
+ *   HUWEBES 7:00 PM    -> 2026-10-01
+ *   SABADO 6:00 PM     -> 2026-10-03
+ *   LINGGO 6:00 AM     -> 2026-10-04
+ *   LINGGO 10:00 AM    -> 2026-10-04
  *
  * @returns `[]` when `rehearsalDate` is blank or not a usable `YYYY-MM-DD` key.
  */

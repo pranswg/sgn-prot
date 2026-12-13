@@ -393,9 +393,9 @@ test('a rehearsal resolves the whole worship week: Wed, Thu, Sat, Sun', () => {
   })
 })
 
-test('a rehearsal on any weekday maps into that calendar week', () => {
-  // Tuesday 2026-10-06 and Saturday 2026-10-10 both belong to Oct 5-11.
-  for (const rehearsal of ['2026-10-05', '2026-10-06', '2026-10-10', '2026-10-11']) {
+test('a weekday rehearsal maps into that calendar week', () => {
+  // Monday 2026-10-05 and Tuesday 2026-10-06 belong to Oct 5-11.
+  for (const rehearsal of ['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-09']) {
     assert.deepEqual(worshipWeekFromRehearsal(rehearsal), {
       wednesday: '2026-10-07',
       thursday: '2026-10-08',
@@ -405,12 +405,32 @@ test('a rehearsal on any weekday maps into that calendar week', () => {
   }
 })
 
-test('a rehearsal week crossing a month boundary keeps its four days', () => {
+test('a weekend rehearsal rolls into the upcoming week, not its own week', () => {
+  // Saturday 2026-10-10 and Sunday 2026-10-11 are already this week's
+  // Pagtupad; preparing on those days serves next week's Oct 14-18.
+  for (const rehearsal of ['2026-10-10', '2026-10-11']) {
+    assert.deepEqual(worshipWeekFromRehearsal(rehearsal), {
+      wednesday: '2026-10-14',
+      thursday: '2026-10-15',
+      saturday: '2026-10-17',
+      sunday: '2026-10-18',
+    })
+  }
+  // The reported example: Saturday 2026-12-12 prepares Dec 16-20, not Dec 9-13.
+  assert.deepEqual(worshipWeekFromRehearsal('2026-12-12'), {
+    wednesday: '2026-12-16',
+    thursday: '2026-12-17',
+    saturday: '2026-12-19',
+    sunday: '2026-12-20',
+  })
+})
+
+test('a Saturday rehearsal week crossing a month boundary keeps its four days', () => {
   assert.deepEqual(worshipWeekFromRehearsal('2026-10-31'), {
-    wednesday: '2026-10-28',
-    thursday: '2026-10-29',
-    saturday: '2026-10-31',
-    sunday: '2026-11-01',
+    wednesday: '2026-11-04',
+    thursday: '2026-11-05',
+    saturday: '2026-11-07',
+    sunday: '2026-11-08',
   })
 })
 
@@ -485,9 +505,9 @@ test('one-week Pagtupad follows the detected week and can be overridden', () => 
   assert.equal(overridden[1].endDate, '2026-10-04')
 })
 
-test('one-week covers the whole detected week around a Saturday training', () => {
-  // The user example: training Saturday 2026-09-26, worship week Wed 09-23,
-  // Thu 09-24, Sat 09-26, Sun 09-27.
+test('one-week rolls a Saturday training into the upcoming week', () => {
+  // Training Saturday 2026-09-26 prepares the FOLLOWING week: Wed 09-30,
+  // Thu 10-01, Sat 10-03, Sun 10-04.
   const events = planEventsFromCoverage({
     template: 'one-week',
     startDate: '2026-09-26',
@@ -497,7 +517,7 @@ test('one-week covers the whole detected week around a Saturday training', () =>
     events.map((e) => [e.type, e.date, e.endDate]),
     [
       ['pagsasanay', '2026-09-26', undefined],
-      ['pagtupad', '2026-09-23', '2026-09-27'],
+      ['pagtupad', '2026-09-30', '2026-10-04'],
     ],
   )
 })
@@ -507,12 +527,12 @@ test('worshipWeekSchedules resolves every slot of the detected week to a date', 
   assert.deepEqual(
     dated.map(({ schedule, date }) => [schedule.id, date]),
     [
-      ['miyerkules-7pm', '2026-09-23'],
-      ['huwebes-6am', '2026-09-24'],
-      ['huwebes-7pm', '2026-09-24'],
-      ['sabado-6pm', '2026-09-26'],
-      ['linggo-6am', '2026-09-27'],
-      ['linggo-10am', '2026-09-27'],
+      ['miyerkules-7pm', '2026-09-30'],
+      ['huwebes-6am', '2026-10-01'],
+      ['huwebes-7pm', '2026-10-01'],
+      ['sabado-6pm', '2026-10-03'],
+      ['linggo-6am', '2026-10-04'],
+      ['linggo-10am', '2026-10-04'],
     ],
   )
   assert.deepEqual(worshipWeekSchedules(''), [])
@@ -536,7 +556,7 @@ test('worshipWeekSchedules picks up a custom Wednesday time added in Settings', 
   const slots = dated.filter((entry) => entry.schedule.id === 'miyerkules-8pm')
   assert.equal(slots.length, 1)
   assert.equal(slots[0].schedule.scheduleTime, '8:00 PM')
-  assert.equal(slots[0].date, '2026-09-23')
+  assert.equal(slots[0].date, '2026-09-30')
 })
 
 test('planEventsFromCoverage plans midweek around a custom worship schedule', () => {

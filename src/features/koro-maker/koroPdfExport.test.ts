@@ -118,6 +118,40 @@ test('Suguan PDF honours the saved document format (A4 portrait)', async () => {
   )
 })
 
+test('Suguan PDF title header lines do not overlap the date band at small font sizes', async () => {
+  const document = documentWithSopranoMembers()
+  document.title = 'YETG 2026 Paghahanda'
+  document.suguanDocFormat = {
+    paperSize: 'legal',
+    orientation: 'portrait',
+    margins: 'normal',
+    scaling: 'auto',
+    fontSize: 'small',
+  }
+  document.tables[0].title = 'GROUP 1'
+  document.tables[0].date = '2026-12-16'
+  document.tables[0].time = '19:00'
+  const pdf = await exportKoroAsSuguanPdf(document, members, voices, 'preview')
+  assert.ok(pdf instanceof Blob)
+  const text = await pdf.text()
+  // jsPDF emits absolute text positions (`x y Td (text) Tj`, PDF points with
+  // the origin at the bottom-left): a higher y is higher on the page.
+  const yOf = (needle: string) => {
+    const match = text.match(
+      new RegExp(`[\\d.]+ ([\\d.]+) Td\\s*\\(${needle}`),
+    )
+    assert.ok(match, `expected a positioned text run for ${needle}`)
+    return Number(match[1])
+  }
+  const suguanY = yOf('SUGUAN NG MGA')
+  const occasionY = yOf('YETG 2026')
+  const groupY = yOf('GROUP 1')
+  const petsaY = yOf('PETSA:')
+  assert.ok(suguanY > occasionY, 'occasion title below the Suguan line')
+  assert.ok(occasionY > groupY, 'choir title below the occasion line')
+  assert.ok(groupY > petsaY, 'choir title must stay above the date band')
+})
+
 test('Suguan PDF prints the Pangulong and Destinado names above their signature lines', async () => {
   const pdf = await exportKoroAsSuguanPdf(
     documentWithSopranoMembers(),

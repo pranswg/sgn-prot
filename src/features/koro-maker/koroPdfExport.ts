@@ -188,21 +188,25 @@ export async function exportKoroAsSuguanPdf(
     let y = margins.top
 
     // The title header keeps its own classic fonts (Helvetica bold +
-    // Times italic) regardless of the body font below it.
+    // Times italic) regardless of the body font below it. Baseline offsets
+    // scale with BOTH the font preset and the fit scale — spacing by the fit
+    // scale alone pushed the choir-title line below the heading block (into
+    // the date band) whenever the preset was smaller than Normal.
+    const headingUnit = fontScale * scale
     pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(Math.max(6, fontPreset.titleFontSize * scale))
-    pdf.text('SUGUAN NG MGA MANG-AAWIT', centerX, y + 6 * scale, {
+    pdf.text('SUGUAN NG MGA MANG-AAWIT', centerX, y + 6 * headingUnit, {
       align: 'center',
     })
     pdf.setFont('times', 'italic')
     pdf.setFontSize(Math.max(6, fontPreset.titleFontSize * scale))
-    pdf.text(title.toUpperCase(), centerX, y + 12 * scale, {
+    pdf.text(title.toUpperCase(), centerX, y + 12 * headingUnit, {
       align: 'center',
       maxWidth: containerWidth - 8,
     })
     pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(Math.max(6, fontPreset.headerFontSize * scale))
-    pdf.text(choirTitle.toUpperCase(), centerX, y + 18 * scale, {
+    pdf.text(choirTitle.toUpperCase(), centerX, y + 18 * headingUnit, {
       align: 'center',
     })
     y += scaledHeading

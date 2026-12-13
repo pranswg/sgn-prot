@@ -63,6 +63,7 @@ import type { Choir, Member } from '@/core/types/member'
 import type { DocFontSize, SuguanGroup } from '@/core/types/suguan'
 import { exportKoroAsSuguanPdf } from './koroPdfExport'
 import { exportKoroAsSuguanDocx } from './koroSuguanDocxExport'
+import { resolveSignatureNames } from '@/lib/suguanUtils'
 import { exportKoroTablePdf } from './koroTablePdfExport'
 import { exportKoroTableDocx } from './koroTableDocxExport'
 import { useExportPreview } from '@/hooks/useExportPreview'
@@ -174,6 +175,13 @@ export function KoroMakerPage() {
       ? `${member.lastName.trim()}, ${member.firstName.trim()}`
       : member.firstName,
   }))
+  // The Pangulong Mang-aawit is whoever holds that rank in the Master List
+  // (the same resolution the AWS Choir Suguan uses); the Destinado is the
+  // name typed beside Export font size below.
+  const signatureNames = resolveSignatureNames(
+    { dutyRoles: [], destinadoName: document.destinadoName },
+    availableMembers,
+  )
   const toggleSelectedMember = (memberId: string) =>
     setSelectedMemberIds((current) => {
       const next = new Set(current)
@@ -498,10 +506,23 @@ export function KoroMakerPage() {
         })
         toast.success('Koro table exported as Word.')
       } else if (kind === 'suguan') {
-        await exportKoroAsSuguanPdf(document, allMembers, voices, 'download', fileName)
+        await exportKoroAsSuguanPdf(
+          document,
+          allMembers,
+          voices,
+          'download',
+          fileName,
+          signatureNames,
+        )
         toast.success('Suguan PDF exported.')
       } else {
-        await exportKoroAsSuguanDocx(document, allMembers, voices, fileName)
+        await exportKoroAsSuguanDocx(
+          document,
+          allMembers,
+          voices,
+          fileName,
+          signatureNames,
+        )
         toast.success('Suguan Word exported.')
       }
     } catch (error) {
@@ -563,6 +584,8 @@ export function KoroMakerPage() {
         allMembers,
         voices,
         'preview',
+        undefined,
+        signatureNames,
       )
       if (!(pdfBlob instanceof Blob)) {
         throw new Error('Suguan PDF preview did not produce a PDF.')
@@ -766,6 +789,19 @@ export function KoroMakerPage() {
               <SelectItem value="large">Large — easier to read</SelectItem>
             </SelectContent>
           </Select>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="koro-destinado">Destinado</Label>
+          <Input
+            id="koro-destinado"
+            value={document.destinadoName ?? ''}
+            onChange={(event) =>
+              updateDocument(document.id, {
+                destinadoName: event.target.value,
+              })
+            }
+            placeholder="Name printed on the Suguan signature line"
+          />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 sm:col-span-2 xl:col-span-4">
           <Button

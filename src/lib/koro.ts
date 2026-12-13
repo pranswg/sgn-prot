@@ -371,6 +371,7 @@ export function createKoroDocument(): KoroDocument {
     serviceDay: koroDayLabel(date),
     serviceTime: '06:00',
     organistMemberId: '',
+    destinadoName: '',
     exportFontSize: 'large',
     group: 'mixed',
     tables: [createKoroTable('PRINCIPAL CHOIR GROUP', KORO_DEFAULT_ROW_COLUMNS, { date, time: '06:00' })],

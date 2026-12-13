@@ -96,3 +96,20 @@ test("Suguan PDF prints the Organista section only on tables that have an organi
   assert.equal(pdfContent.split('ORGANISTA').length - 1, 1)
   assert.match(pdfContent, /\(Garcia, Francis\)/)
 })
+
+test('Suguan PDF prints the Pangulong and Destinado names above their signature lines', async () => {
+  const pdf = await exportKoroAsSuguanPdf(
+    documentWithSopranoMembers(),
+    members,
+    voices,
+    'preview',
+    undefined,
+    { pmName: 'Juan Dela Cruz', destinadoName: 'Maria Clara Santos' },
+  )
+  assert.ok(pdf instanceof Blob)
+  const pdfContent = await pdf.text()
+  assert.match(pdfContent, /\(Juan Dela Cruz\)/)
+  assert.match(pdfContent, /\(Maria Clara Santos\)/)
+  assert.match(pdfContent, /PANGULONG MANG-AAWIT/)
+  assert.match(pdfContent, /DESTINADO/)
+})

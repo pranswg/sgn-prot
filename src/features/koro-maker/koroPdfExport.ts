@@ -14,6 +14,10 @@ import {
   exportFileName,
   koroExportDocumentName,
 } from '@/lib/exportNaming'
+import {
+  resolveSignatureNames,
+  type SignatureNames,
+} from '@/lib/suguanUtils'
 
 function hexToRgb(hex: string): [number, number, number] {
   const normalized = hex.replace('#', '')
@@ -51,6 +55,7 @@ export async function exportKoroAsSuguanPdf(
   voices: VoicePosition[] = [],
   output: 'download' | 'preview' = 'download',
   filename?: string,
+  signatureNames?: SignatureNames,
 ): Promise<Blob | void> {
   const { jsPDF } = await import('jspdf')
   const dimensions = docPaperDimensionsMm({
@@ -111,8 +116,12 @@ export async function exportKoroAsSuguanPdf(
     sheetFont = null
   }
   const FONT = sheetFont ?? 'helvetica'
-  const TITLE_FONT = sheetFont ?? 'times'
-  const TITLE_STYLE = sheetFont ? 'bold' : 'italic'
+  const sig =
+    signatureNames ??
+    resolveSignatureNames(
+      { dutyRoles: [], destinadoName: document.destinadoName },
+      members,
+    )
   const centerX = pageWidth / 2
 
   const rowsForSections = (sections: KoroSuguanVoiceSection[]): PanelRow[] =>
@@ -167,18 +176,20 @@ export async function exportKoroAsSuguanPdf(
 
     let y = margin
 
-    pdf.setFont(FONT, 'bold')
+    // The title header keeps its own classic fonts (Helvetica bold +
+    // Times italic) regardless of the body font below it.
+    pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(Math.max(6, fontPreset.titleFontSize * scale))
     pdf.text('SUGUAN NG MGA MANG-AAWIT', centerX, y + 6 * scale, {
       align: 'center',
     })
-    pdf.setFont(TITLE_FONT, TITLE_STYLE)
+    pdf.setFont('times', 'italic')
     pdf.setFontSize(Math.max(6, fontPreset.titleFontSize * scale))
     pdf.text(title.toUpperCase(), centerX, y + 12 * scale, {
       align: 'center',
       maxWidth: containerWidth - 8,
     })
-    pdf.setFont(FONT, 'bold')
+    pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(Math.max(6, fontPreset.headerFontSize * scale))
     pdf.text(choirTitle.toUpperCase(), centerX, y + 18 * scale, {
       align: 'center',
@@ -301,18 +312,35 @@ export async function exportKoroAsSuguanPdf(
     }
 
     const signatureHalf = containerWidth / 2
-    const signatoryNames = ['PANGULONG MANG-AAWIT', 'DESTINADO']
-    for (let index = 0; index < signatoryNames.length; index++) {
+    const signatories = [
+      { name: sig.pmName, label: 'PANGULONG MANG-AAWIT' },
+      { name: sig.destinadoName, label: 'DESTINADO' },
+    ]
+    for (let index = 0; index < signatories.length; index++) {
       const x = margin + index * signatureHalf
       drawCell(x, signatureHalf, scaledSignature, [255, 255, 255])
+      const { name, label } = signatories[index]
+      if (name) {
+        pdf.setFont(FONT, 'bold')
+        const fittedSize = fitFontSizePt({
+          text: name,
+          startSizePt: fontPreset.bodyFontSize * scale,
+          maxWidthMm: signatureHalf * 0.6 - 4,
+          measureMm: (text, sizePt) => {
+            pdf.setFontSize(sizePt)
+            return pdf.getTextWidth(text)
+          },
+        })
+        pdf.setFontSize(fittedSize)
+        pdf.text(name, x + signatureHalf / 2, y + scaledSignature * 0.36, {
+          align: 'center',
+        })
+      }
       pdf.setFont(FONT, 'normal')
       pdf.setFontSize(Math.max(6, fontPreset.smallFontSize * scale))
-      pdf.text(
-        signatoryNames[index],
-        x + signatureHalf / 2,
-        y + scaledSignature * 0.72,
-        { align: 'center' },
-      )
+      pdf.text(label, x + signatureHalf / 2, y + scaledSignature * 0.72, {
+        align: 'center',
+      })
       pdf.line(
         x + signatureHalf * 0.2,
         y + scaledSignature * 0.44,

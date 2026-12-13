@@ -72,7 +72,10 @@ test('suguan Word export handles mixed per-table organists', async () => {
     id: 'second-table',
     organistMemberId: '',
   })
-  const blob = await createKoroSuguanDocxBlob(document, members, voices)
+  const blob = await createKoroSuguanDocxBlob(document, members, voices, {
+    pmName: 'Juan Dela Cruz',
+    destinadoName: 'Maria Clara Santos',
+  })
   assert.equal(
     blob.type,
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

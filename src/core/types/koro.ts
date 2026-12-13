@@ -44,6 +44,8 @@ export interface KoroDocument {
    * still resolve one (see `normalizeKoroDocument`).
    */
   organistMemberId?: string
+  /** Destinado name printed on exported Suguan sheets (signature block). */
+  destinadoName?: string
   exportFontSize?: Exclude<DocFontSize, 'custom'>
   group: SuguanGroup
   tables: KoroTable[]

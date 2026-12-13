@@ -2,7 +2,12 @@ import type { FileChild } from 'docx'
 import type { KoroDocument, KoroTable } from '@/core/types/koro'
 import type { KoroRosterEntry, KoroSuguanVoiceSection } from '@/lib/koro'
 import type { VoicePosition } from '@/core/types/suguan'
-import { FONT_SIZE_PRESETS, docPaperDimensionsMm } from '@/lib/suguanUtils'
+import {
+  FONT_SIZE_PRESETS,
+  docPaperDimensionsMm,
+  resolveSignatureNames,
+  type SignatureNames,
+} from '@/lib/suguanUtils'
 import { suguanSheetAccent } from '@/lib/suguanExport'
 import {
   balanceKoroVoiceSections,
@@ -44,8 +49,14 @@ export async function exportKoroAsSuguanDocx(
   members: KoroRosterEntry[],
   voices: VoicePosition[] = [],
   filename?: string,
+  signatureNames?: SignatureNames,
 ): Promise<void> {
-  const blob = await createKoroSuguanDocxBlob(document, members, voices)
+  const blob = await createKoroSuguanDocxBlob(
+    document,
+    members,
+    voices,
+    signatureNames,
+  )
   downloadBlob(
     blob,
     filename ??
@@ -60,6 +71,7 @@ export async function createKoroSuguanDocxBlob(
   document: KoroDocument,
   members: KoroRosterEntry[],
   voices: VoicePosition[] = [],
+  signatureNames?: SignatureNames,
 ): Promise<Blob> {
   const {
     AlignmentType,
@@ -110,6 +122,12 @@ export async function createKoroSuguanDocxBlob(
       (member) =>
         member.id ===
         (table.organistMemberId ?? document.organistMemberId ?? ''),
+    )
+  const sig =
+    signatureNames ??
+    resolveSignatureNames(
+      { dutyRoles: [], destinadoName: document.destinadoName },
+      members,
     )
 
   const line = { style: BorderStyle.SINGLE, size: 4, color: '000000' }
@@ -227,7 +245,9 @@ export async function createKoroSuguanDocxBlob(
     const rowCount = Math.max(leftRows.length, rightRows.length, 1)
     const organist = organistForTable(table)
 
-    const heading = (text: string, sizePt: number, opts: { pageBreakBefore?: boolean }) =>
+    // The title header keeps its own classic fonts (Arial bold headings,
+    // Times italic occasion) while the body uses the Word default font.
+    const heading = (text: string, sizePt: number, opts: { italic?: boolean; font?: string; pageBreakBefore?: boolean }) =>
       new Paragraph({
         alignment: AlignmentType.CENTER,
         pageBreakBefore: opts.pageBreakBefore,
@@ -236,17 +256,25 @@ export async function createKoroSuguanDocxBlob(
           new TextRun({
             text,
             bold: true,
+            italics: opts.italic,
             size: Math.round(sizePt * 2),
+            font: opts.font,
           }),
         ],
       })
 
     const children: FileChild[] = [
       heading('SUGUAN NG MGA MANG-AAWIT', fontPreset.titleFontSize, {
+        font: 'Arial',
         pageBreakBefore: !firstPage,
       }),
-      heading(title.toUpperCase(), fontPreset.titleFontSize, {}),
-      heading(choirTitle.toUpperCase(), fontPreset.headerFontSize, {}),
+      heading(title.toUpperCase(), fontPreset.titleFontSize, {
+        italic: true,
+        font: 'Times New Roman',
+      }),
+      heading(choirTitle.toUpperCase(), fontPreset.headerFontSize, {
+        font: 'Arial',
+      }),
     ]
 
     const dateBandWidths = [
@@ -336,7 +364,7 @@ export async function createKoroSuguanDocxBlob(
       )
     }
 
-    const signatureCell = (label: string) =>
+    const signatureCell = (label: string, name: string) =>
       new TableCell({
         width: { size: halfTwips, type: WidthType.DXA },
         columnSpan: 3,
@@ -344,9 +372,30 @@ export async function createKoroSuguanDocxBlob(
         margins: { top: 60, bottom: 60, left: 80, right: 80 },
         borders,
         children: [
+          ...(name
+            ? [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: {
+                    before: Math.round(7 * fontScale * 20),
+                    after: 40,
+                  },
+                  children: [
+                    new TextRun({
+                      text: name,
+                      bold: true,
+                      size: Math.round(fontPreset.bodyFontSize * 2),
+                    }),
+                  ],
+                }),
+              ]
+            : []),
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { before: Math.round(14 * fontScale * 20), after: 40 },
+            spacing: {
+              before: Math.round((name ? 7 : 14) * fontScale * 20),
+              after: 40,
+            },
             border: {
               top: { style: BorderStyle.SINGLE, size: 4, color: '000000' },
             },
@@ -364,8 +413,8 @@ export async function createKoroSuguanDocxBlob(
         cantSplit: true,
         height: { value: toTwips(17 * fontScale), rule: 'atLeast' },
         children: [
-          signatureCell('PANGULONG MANG-AAWIT'),
-          signatureCell('DESTINADO'),
+          signatureCell('PANGULONG MANG-AAWIT', sig.pmName),
+          signatureCell('DESTINADO', sig.destinadoName),
         ],
       }),
     )

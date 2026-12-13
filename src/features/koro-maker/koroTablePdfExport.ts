@@ -121,7 +121,18 @@ export async function exportKoroTablePdf(
     y += 3
   }
 
-  const drawServiceLine = (table: KoroTable) => {
+  /** Vertical space the heading block consumes, mirroring `drawHeading`. */
+  const headingHeight = () => {
+    const titleSize = Math.max(12, Math.min(20, 17 * fontScale))
+    let height = titleSize * 0.46
+    if (occasion) {
+      const occasionSize = Math.max(9, Math.min(14, 12 * fontScale))
+      height += occasionSize * 0.46
+    }
+    return height + 3
+  }
+
+  const serviceLineLabel = (table: KoroTable) => {
     // Each table prints its own service line, e.g.
     // "November 11, 2026 - SATURDAY 6:00AM (Principal Choir)". The weekday is
     // derived from the table's date, so there is no separate day field.
@@ -131,7 +142,26 @@ export async function exportKoroTablePdf(
     const dateLabel = table.date ? formatDateLongDate(table.date) : ''
     const dated = [dateLabel, day].filter(Boolean).join(' - ')
     const when = [dated, time].filter(Boolean).join(' ')
-    const label = `${when ? `${when} ` : ''}(${tableTitle})`
+    return `${when ? `${when} ` : ''}(${tableTitle})`
+  }
+
+  /** Vertical space `drawServiceLine` will consume for this table. */
+  const measureServiceLineHeight = (table: KoroTable) => {
+    const size = fitLine(
+      serviceLineLabel(table),
+      Math.max(8, Math.min(12, 10.5 * fontScale)),
+      contentWidth,
+    )
+    let height = Math.max(6, size * 0.54) + 1.5
+    if (organistName && !organistDrawn) {
+      const organistSize = Math.max(7.5, Math.min(12, 10 * fontScale))
+      height += organistSize * 0.56
+    }
+    return height
+  }
+
+  const drawServiceLine = (table: KoroTable) => {
+    const label = serviceLineLabel(table)
     const size = fitLine(
       label,
       Math.max(8, Math.min(12, 10.5 * fontScale)),
@@ -242,7 +272,12 @@ export async function exportKoroTablePdf(
     return Math.max(8.5 * fontScale, tallest)
   }
 
-  const drawTable = (table: KoroTable) => {
+  /**
+   * Everything `drawTable` needs, measured up front so the caller can check
+   * whether the service line plus the first row still fit on the page before
+   * drawing either (see the table loop below).
+   */
+  const prepareTable = (table: KoroTable) => {
     // A reserved seat takes the width of two ordinary seats, so the organ block
     // is larger in both directions, like the choir's reference sheet.
     const reservedColumns = koroReservedColumns(table.rows)
@@ -279,6 +314,14 @@ export async function exportKoroTablePdf(
         }
       }
     }
+    return { widthsByRow, prepared, heights, blocks, absorbed }
+  }
+
+  const drawTable = (
+    table: KoroTable,
+    prep: ReturnType<typeof prepareTable>,
+  ) => {
+    const { widthsByRow, prepared, heights, blocks, absorbed } = prep
 
     table.rows.forEach((_row, rowIndex) => {
       if (y + heights[rowIndex] > pageBottom) newPage(table)
@@ -375,8 +418,26 @@ export async function exportKoroTablePdf(
 
   drawHeading()
   for (const table of document.tables) {
-    drawServiceLine(table)
-    drawTable(table)
+    const prep = prepareTable(table)
+    const firstRowHeight = prep.heights[0] ?? 0
+    const serviceHeight = measureServiceLineHeight(table)
+    // Keep the service line with its table: if the line fits on this page but
+    // the first row would not, drawing the line here strands it as an orphan
+    // at the page foot and `drawTable`'s overflow check then repeats it on
+    // the next page. Page-break first (only when the table does fit there)
+    // so the line prints exactly once, above its rows.
+    const fitsOnFreshPage =
+      margin + headingHeight() + serviceHeight + firstRowHeight <= pageBottom
+    if (
+      table.rows.length > 0 &&
+      fitsOnFreshPage &&
+      y + serviceHeight + firstRowHeight > pageBottom
+    ) {
+      newPage(table)
+    } else {
+      drawServiceLine(table)
+    }
+    drawTable(table, prep)
     y += 4
   }
   drawLegend()

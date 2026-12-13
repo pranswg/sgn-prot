@@ -191,6 +191,44 @@ test('a reserved seat takes two seats of width', async () => {
   )
 })
 
+test('a service line is not stranded at a page foot when its first row breaks over', async () => {
+  // 15 one-cell filler rows leave room for the next table's service line on
+  // page 1 but not for its first row, which used to print the line twice:
+  // once orphaned at the foot of page 1 and again above the table on page 2.
+  const document = createKoroDocument()
+  document.title = 'Anniversary Thanksgiving 2026'
+  document.organistMemberId = ''
+  const base = document.tables[0]
+  document.tables = [
+    {
+      ...base,
+      id: 'filler',
+      title: 'Filler Choir',
+      date: '2026-12-19',
+      time: '06:00',
+      rows: Array.from({ length: 15 }, (_, i) => ({
+        id: `filler-row-${i}`,
+        cells: [{ memberId: null, firstName: 'A', voicePosition: '' }],
+      })),
+    },
+    {
+      ...base,
+      id: 'target',
+      title: 'Target Choir',
+      date: '2026-12-20',
+      time: '10:00',
+      rows: [
+        {
+          id: 'target-row-0',
+          cells: [{ memberId: null, firstName: 'B', voicePosition: '' }],
+        },
+      ],
+    },
+  ]
+  const text = await pdfText(document)
+  assert.equal(text.split('10:00AM').length - 1, 1)
+})
+
 test('an empty date and title still produce a printable sheet', async () => {
   const document = createKoroDocument()
   document.title = ''

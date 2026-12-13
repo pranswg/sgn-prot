@@ -33,7 +33,11 @@ export interface ExportOption {
    * “Seating table” vs “As Suguan”), omit for a flat format list.
    */
   section?: string
-  /** Preview entries (eye icon, no download) — never the split-button default. */
+  /**
+   * Preview entries (eye icon, no download). Previews live in their own
+   * button beside Export (see `label="Preview"`), not inside the Export
+   * menu; this flag keeps them out of the remembered download default.
+   */
   preview?: boolean
 }
 
@@ -100,12 +104,15 @@ export function ExportMenu({
   disabled = false,
   className,
   align = 'end',
-  ariaLabel = 'Export',
+  label = 'Export',
+  ariaLabel,
 }: {
   options: ExportOption[]
   onExport: (option: ExportOption) => void
   variant?: 'split' | 'icon' | 'items'
   tone?: 'primary' | 'outline'
+  /** Button text. Pass `Preview` for a preview-only button beside Export. */
+  label?: string
   defaultOptionId?: string
   rememberKey?: string
   /** Id of the option currently exporting — shows a spinner and locks the button. */
@@ -115,6 +122,7 @@ export function ExportMenu({
   align?: 'start' | 'center' | 'end'
   ariaLabel?: string
 }) {
+  const resolvedAriaLabel = ariaLabel ?? label
   const [rememberedId] = useState(() => readRemembered(rememberKey))
   const downloadOptions = options.filter((option) => !option.preview)
   const chosen =
@@ -173,8 +181,8 @@ export function ExportMenu({
             variant="outline"
             size="icon"
             className={className}
-            aria-label={ariaLabel}
-            title={ariaLabel}
+            aria-label={resolvedAriaLabel}
+            title={resolvedAriaLabel}
             disabled={disabled}
           >
             {busyId !== null ? (
@@ -206,10 +214,12 @@ export function ExportMenu({
       >
         {busy ? (
           <Loader2 className="mr-2 size-4 animate-spin" />
+        ) : chosen?.preview ? (
+          <Eye className="mr-2 size-4" />
         ) : (
           <Download className="mr-2 size-4" />
         )}
-        Export
+        {label}
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -220,7 +230,7 @@ export function ExportMenu({
               '-ml-px whitespace-nowrap rounded-l-none px-2',
               tone === 'outline' && 'border-l-0',
             )}
-            aria-label="More export options"
+            aria-label={`More ${label.toLowerCase()} options`}
             disabled={disabled || busy}
           >
             <ChevronDown

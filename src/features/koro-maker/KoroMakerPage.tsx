@@ -584,22 +584,16 @@ export function KoroMakerPage() {
               New Koro
             </Button>
             <ExportMenu
-              rememberKey="koro-maker"
-              defaultOptionId="table-pdf"
+              label="Preview"
+              tone="outline"
+              defaultOptionId="preview-table"
+              disabled={exporting !== null}
               busyId={
                 exporting === 'table-preview'
                   ? 'preview-table'
                   : exporting === 'preview'
                     ? 'preview-suguan'
-                    : exporting === 'table'
-                      ? 'table-pdf'
-                      : exporting === 'table-word'
-                        ? 'table-word'
-                        : exporting === 'suguan'
-                          ? 'suguan-pdf'
-                          : exporting === 'suguan-word'
-                            ? 'suguan-word'
-                            : null
+                    : null
               }
               options={[
                 {
@@ -614,6 +608,28 @@ export function KoroMakerPage() {
                   format: 'pdf',
                   preview: true,
                 },
+              ]}
+              onExport={(option) => {
+                if (option.id === 'preview-table') void handlePreviewTable()
+                else void handlePreviewSuguan()
+              }}
+            />
+            <ExportMenu
+              rememberKey="koro-maker"
+              defaultOptionId="table-pdf"
+              disabled={exporting !== null}
+              busyId={
+                exporting === 'table'
+                  ? 'table-pdf'
+                  : exporting === 'table-word'
+                    ? 'table-word'
+                    : exporting === 'suguan'
+                      ? 'suguan-pdf'
+                      : exporting === 'suguan-word'
+                        ? 'suguan-word'
+                        : null
+              }
+              options={[
                 {
                   id: 'table-pdf',
                   label: 'PDF',
@@ -641,12 +657,6 @@ export function KoroMakerPage() {
               ]}
               onExport={(option) => {
                 switch (option.id) {
-                  case 'preview-table':
-                    void handlePreviewTable()
-                    break
-                  case 'preview-suguan':
-                    void handlePreviewSuguan()
-                    break
                   case 'table-pdf':
                     handleExport('table')
                     break

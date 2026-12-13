@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { nanoid } from 'nanoid'
-import { CalendarDays, FileText, MapPin, Music4, PenLine, Plus, Save, User } from 'lucide-react'
+import { CalendarDays, Eye, FileText, MapPin, Music4, PenLine, Plus, Save, User } from 'lucide-react'
 import { ExportMenu } from '@/components/ExportMenu'
 import { cn } from '@/lib/utils'
 import { reorderList } from '@/lib/reorderList'
@@ -413,27 +413,31 @@ export function OrganistaSuguanMakerPage() {
   const [exportOrganistSuguan, exportingOrganistSuguan] = useAsyncAction(exportPdf)
 
   const exportButtons = (
-    <ExportMenu
-      tone="outline"
-      rememberKey="organista-maker"
-      busyId={
-        previewingOrganistSuguan
-          ? 'preview'
-          : exportingOrganistSuguan
-            ? 'pdf'
-            : null
-      }
-      options={[
-        { id: 'preview', label: 'Preview PDF', format: 'pdf', preview: true },
-        { id: 'pdf', label: 'PDF', format: 'pdf' },
-        { id: 'word', label: 'Word', format: 'word' },
-      ]}
-      onExport={(option) => {
-        if (option.id === 'preview') void previewOrganistSuguan()
-        else if (option.id === 'pdf') void exportOrganistSuguan()
-        else exportDocx()
-      }}
-    />
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        variant="outline"
+        onClick={() => void previewOrganistSuguan()}
+        loading={previewingOrganistSuguan}
+        disabled={exportingOrganistSuguan}
+      >
+        <Eye className="size-4" />
+        Preview PDF
+      </Button>
+      <ExportMenu
+        tone="outline"
+        rememberKey="organista-maker"
+        disabled={previewingOrganistSuguan}
+        busyId={exportingOrganistSuguan ? 'pdf' : null}
+        options={[
+          { id: 'pdf', label: 'PDF', format: 'pdf' },
+          { id: 'word', label: 'Word', format: 'word' },
+        ]}
+        onExport={(option) => {
+          if (option.id === 'pdf') void exportOrganistSuguan()
+          else exportDocx()
+        }}
+      />
+    </div>
   )
 
   return (

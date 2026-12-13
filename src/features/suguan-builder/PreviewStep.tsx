@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Save } from 'lucide-react'
+import { Eye, Save } from 'lucide-react'
 import { ExportMenu } from '@/components/ExportMenu'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -158,28 +158,33 @@ const runExcelExport = async (exportFileName: string) => {
           <Save className="size-4" />
           {isExisting ? 'Save Changes' : 'Save Suguan'}
         </Button>
+        <Button
+          variant="outline"
+          onClick={handlePreviewPdf}
+          loading={exporting === 'preview'}
+          disabled={exporting !== null}
+        >
+          <Eye className="size-4" />
+          Preview PDF
+        </Button>
         <ExportMenu
           tone="outline"
           rememberKey="suguan-builder"
+          disabled={exporting !== null}
           busyId={
             exporting === 'docx'
               ? 'word'
-              : exporting
+              : exporting === 'preview'
+                ? null
+                : exporting
           }
           options={[
-            {
-              id: 'preview',
-              label: 'Preview PDF',
-              format: 'pdf',
-              preview: true,
-            },
             { id: 'pdf', label: 'PDF', format: 'pdf' },
             { id: 'excel', label: 'Excel', format: 'excel' },
             { id: 'word', label: 'Word', format: 'word' },
           ]}
           onExport={(option) => {
-            if (option.id === 'preview') handlePreviewPdf()
-            else if (option.id === 'pdf') handleExportPdf()
+            if (option.id === 'pdf') handleExportPdf()
             else if (option.id === 'excel') handleExportExcel()
             else handleExportDocx()
           }}

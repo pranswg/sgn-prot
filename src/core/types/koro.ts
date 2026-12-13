@@ -1,4 +1,4 @@
-import type { DocFontSize, SuguanGroup } from './suguan'
+import type { DocFontSize, SuguanDocFormat, SuguanGroup } from './suguan'
 
 export interface KoroCell {
   memberId: string | null
@@ -47,6 +47,14 @@ export interface KoroDocument {
   /** Destinado name printed on exported Suguan sheets (signature block). */
   destinadoName?: string
   exportFontSize?: Exclude<DocFontSize, 'custom'>
+  /**
+   * Document-setup formats (paper size, orientation, margins, scaling,
+   * font) for the seating-chart and Suguan-sheet exports. Absent on legacy
+   * documents: the resolvers in `lib/koro` derive them from the historical
+   * Legal defaults plus `exportFontSize`.
+   */
+  seatingDocFormat?: SuguanDocFormat
+  suguanDocFormat?: SuguanDocFormat
   group: SuguanGroup
   tables: KoroTable[]
   createdAt: string

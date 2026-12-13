@@ -2,10 +2,16 @@ import type { FileChild } from 'docx'
 import type { KoroDocument, KoroTable } from '@/core/types/koro'
 import type { KoroRosterEntry } from '@/lib/koro'
 import type { VoicePosition } from '@/core/types/suguan'
-import { FONT_SIZE_PRESETS, docPaperDimensionsMm } from '@/lib/suguanUtils'
+import {
+  FONT_SIZE_PRESETS,
+  docMarginsMm,
+  docPaperDimensionsMm,
+  resolveFontSizePreset,
+} from '@/lib/suguanUtils'
 import {
   formatKoroTime,
   koroDayLabel,
+  koroSeatingDocFormat,
   koroVoiceColor,
   KORO_ORGAN_COLOR,
 } from '@/lib/koro'
@@ -105,24 +111,23 @@ export async function createKoroTableDocxBlob(
     WidthType,
   } = await import('docx')
 
-  const dimensions = docPaperDimensionsMm({
-    paperSize: 'legal',
-    orientation: 'landscape',
-    margins: 'normal',
-    scaling: 'auto',
-    fontSize: 'normal',
-  })
-  const marginMm = 12
-  const contentWidthMm = dimensions.width - marginMm * 2
+  const fmt = koroSeatingDocFormat(document)
+  const dimensions = docPaperDimensionsMm(fmt)
+  const margins = docMarginsMm(fmt)
+  const contentWidthMm = dimensions.width - margins.left - margins.right
   const contentWidthTwips = toTwips(contentWidthMm)
   // docx swaps these two when the section is landscape, so hand it the short
   // and long edges: the packed page must be 355.6 x 215.9mm with w:orient set,
   // otherwise Word opens the document portrait and the tables overflow.
   const pageShortEdgeMm = Math.min(dimensions.width, dimensions.height)
   const pageLongEdgeMm = Math.max(dimensions.width, dimensions.height)
-  const fontPreset = FONT_SIZE_PRESETS[document.exportFontSize ?? 'large']
+  const fontPreset = resolveFontSizePreset(fmt)
   const fontScale =
     fontPreset.bodyFontSize / FONT_SIZE_PRESETS.normal.bodyFontSize
+  const spacingMm =
+    (((fmt.tableSpacingBeforePt ?? 0) + (fmt.tableSpacingAfterPt ?? 0)) *
+      25.4) /
+    72
   const memberById = new Map(members.map((member) => [member.id, member]))
   const localeLabel = (options.localeName ?? '').trim()
   const heading = localeLabel ? `${localeLabel} CHOIR`.toUpperCase() : 'CHOIR'
@@ -184,7 +189,10 @@ export async function createKoroTableDocxBlob(
       children: [
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          spacing: { before: 0, after: 0 },
+          spacing: {
+            before: Math.round((fmt.tableSpacingBeforePt ?? 0) * 20),
+            after: Math.round((fmt.tableSpacingAfterPt ?? 0) * 20),
+          },
           children: text
             ? [
                 new TextRun({
@@ -232,7 +240,7 @@ export async function createKoroTableDocxBlob(
     const hasReservedSeat = table.rows.some((row) =>
       row.cells.some((cell) => cell.label?.trim()),
     )
-    const rowHeightMm = 8.5 * fontScale * 1.25
+    const rowHeightMm = 8.5 * fontScale * 1.25 + spacingMm
     const organSizePt = fontPreset.bodyFontSize * 1.5
 
     const rows = table.rows.map((row, rowIndex) => {
@@ -412,16 +420,23 @@ export async function createKoroTableDocxBlob(
       {
         properties: {
           page: {
-            size: {
-              width: toTwips(pageShortEdgeMm),
-              height: toTwips(pageLongEdgeMm),
-              orientation: PageOrientation.LANDSCAPE,
-            },
+            size:
+              fmt.orientation === 'landscape'
+                ? {
+                    width: toTwips(pageShortEdgeMm),
+                    height: toTwips(pageLongEdgeMm),
+                    orientation: PageOrientation.LANDSCAPE,
+                  }
+                : {
+                    width: toTwips(dimensions.width),
+                    height: toTwips(dimensions.height),
+                    orientation: PageOrientation.PORTRAIT,
+                  },
             margin: {
-              top: toTwips(marginMm),
-              bottom: toTwips(marginMm),
-              left: toTwips(marginMm),
-              right: toTwips(marginMm),
+              top: toTwips(margins.top),
+              bottom: toTwips(margins.bottom),
+              left: toTwips(margins.left),
+              right: toTwips(margins.right),
             },
           },
         },

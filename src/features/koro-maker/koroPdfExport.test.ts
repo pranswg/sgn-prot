@@ -97,6 +97,27 @@ test("Suguan PDF prints the Organista section only on tables that have an organi
   assert.match(pdfContent, /\(Garcia, Francis\)/)
 })
 
+test('Suguan PDF honours the saved document format (A4 portrait)', async () => {
+  const document = documentWithSopranoMembers()
+  document.suguanDocFormat = {
+    paperSize: 'a4',
+    orientation: 'portrait',
+    margins: 'narrow',
+    scaling: 'auto',
+    fontSize: 'normal',
+  }
+  const pdf = await exportKoroAsSuguanPdf(document, members, voices, 'preview')
+  assert.ok(pdf instanceof Blob)
+  const text = await pdf.text()
+  const mediaBox = text.match(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/)
+  assert.ok(mediaBox, 'expected a page MediaBox')
+  assert.ok(Number(mediaBox[1]) < Number(mediaBox[2]), 'expected portrait')
+  assert.ok(
+    Math.abs(Number(mediaBox[1]) - 595.28) < 2,
+    'expected A4 width',
+  )
+})
+
 test('Suguan PDF prints the Pangulong and Destinado names above their signature lines', async () => {
   const pdf = await exportKoroAsSuguanPdf(
     documentWithSopranoMembers(),

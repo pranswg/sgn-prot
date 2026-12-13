@@ -1,9 +1,20 @@
 import type { KoroDocument, KoroRow, KoroTable } from '@/core/types/koro'
 import type { KoroRosterEntry } from '@/lib/koro'
 import type { VoicePosition } from '@/core/types/suguan'
-import { FONT_SIZE_PRESETS, docPaperDimensionsMm } from '@/lib/suguanUtils'
+import {
+  FONT_SIZE_PRESETS,
+  docMarginsMm,
+  docPaperDimensionsMm,
+  resolveFontSizePreset,
+} from '@/lib/suguanUtils'
 import { fitFontSizePt } from '@/lib/suguanExport'
-import { formatKoroTime, koroDayLabel, koroVoiceColor, KORO_ORGAN_COLOR } from '@/lib/koro'
+import {
+  formatKoroTime,
+  koroDayLabel,
+  koroSeatingDocFormat,
+  koroVoiceColor,
+  KORO_ORGAN_COLOR,
+} from '@/lib/koro'
 import {
   koroColumnWidthsMm,
   koroMergedSeats,
@@ -57,21 +68,21 @@ export async function exportKoroTablePdf(
   options: KoroTableExportOptions = {},
 ): Promise<Blob | void> {
   const { jsPDF } = await import('jspdf')
-  const dimensions = docPaperDimensionsMm({
-    paperSize: 'legal',
-    orientation: 'landscape',
-    margins: 'normal',
-    scaling: 'auto',
-    fontSize: 'normal',
-  })
-  const margin = 12
+  const fmt = koroSeatingDocFormat(document)
+  const dimensions = docPaperDimensionsMm(fmt)
+  const margins = docMarginsMm(fmt)
   const pageWidth = dimensions.width
   const pageHeight = dimensions.height
-  const contentWidth = pageWidth - margin * 2
-  const pageBottom = pageHeight - margin
-  const fontPreset = FONT_SIZE_PRESETS[document.exportFontSize ?? 'large']
-  const fontScale =
+  const contentWidth = pageWidth - margins.left - margins.right
+  const pageBottom = pageHeight - margins.bottom
+  const fontPreset = resolveFontSizePreset(fmt)
+  const baseFontScale =
     fontPreset.bodyFontSize / FONT_SIZE_PRESETS.normal.bodyFontSize
+  let fontScale = baseFontScale
+  const spacingMm =
+    (((fmt.tableSpacingBeforePt ?? 0) + (fmt.tableSpacingAfterPt ?? 0)) *
+      25.4) /
+    72
   const memberById = new Map(members.map((member) => [member.id, member]))
   const localeLabel = (options.localeName ?? '').trim()
   const heading = localeLabel ? `${localeLabel} CHOIR`.toUpperCase() : 'CHOIR'
@@ -84,11 +95,11 @@ export async function exportKoroTablePdf(
   }
 
   const pdf = new jsPDF({
-    orientation: 'landscape',
+    orientation: fmt.orientation,
     unit: 'mm',
     format: [pageWidth, pageHeight],
   })
-  let y = margin
+  let y = margins.top
   // Tables whose organist line already printed, so a continuation page does
   // not repeat it (the per-table successor of the old document-wide flag).
   const organistPrintedFor = new Set<string>()
@@ -192,8 +203,8 @@ export async function exportKoroTablePdf(
   }
 
   const newPage = (table: KoroTable) => {
-    pdf.addPage([pageWidth, pageHeight], 'landscape')
-    y = margin
+    pdf.addPage([pageWidth, pageHeight], fmt.orientation)
+    y = margins.top
     drawHeading()
     drawServiceLine(table)
   }
@@ -298,10 +309,11 @@ export async function exportKoroTablePdf(
       row.some((seat) => seat.isLabel),
     )
     const reservedRowHeight = 8.5 * fontScale * 1.25
-    const heights = prepared.map((row) =>
-      hasReservedSeat
-        ? Math.max(rowHeightOf(row), reservedRowHeight)
-        : rowHeightOf(row),
+    const heights = prepared.map(
+      (row) =>
+        (hasReservedSeat
+          ? Math.max(rowHeightOf(row), reservedRowHeight)
+          : rowHeightOf(row)) + spacingMm,
     )
 
     // Reserved seats fused with the blank seats around them draw as one block,
@@ -330,7 +342,7 @@ export async function exportKoroTablePdf(
     table.rows.forEach((_row, rowIndex) => {
       if (y + heights[rowIndex] > pageBottom) newPage(table)
       const widths = widthsByRow[rowIndex]
-      let x = margin
+      let x = margins.left
 
       prepared[rowIndex].forEach((seat, columnIndex) => {
         const cellWidth = widths[columnIndex]
@@ -401,8 +413,8 @@ export async function exportKoroTablePdf(
     const step = 5.6
     const legendHeight = voices.length * step
     if (y + legendHeight + 4 > pageBottom) {
-      pdf.addPage([pageWidth, pageHeight], 'landscape')
-      y = margin
+      pdf.addPage([pageWidth, pageHeight], fmt.orientation)
+      y = margins.top
       drawHeading()
     }
     y += 3
@@ -412,17 +424,53 @@ export async function exportKoroTablePdf(
       pdf.setFillColor(...hexToRgb(koroVoiceColor(voice.id, voices)))
       pdf.setDrawColor(0, 0, 0)
       pdf.setLineWidth(0.25)
-      pdf.rect(margin, top, 9, step - 1.4, 'FD')
+      pdf.rect(margins.left, top, 9, step - 1.4, 'FD')
       pdf.setFont('times', 'normal')
       pdf.setFontSize(labelSize)
-      pdf.text(voice.name.toUpperCase(), margin + 11, top + step - 2.4)
+      pdf.text(voice.name.toUpperCase(), margins.left + 11, top + step - 2.4)
     })
     y += legendHeight
   }
 
+  // Scaling modes, mirroring the Organist PDF: fit-page always shrinks a
+  // too-tall document onto one page (floored at 0.4), auto only shrinks when
+  // the factor stays at or above 0.62, and fit-width never shrinks
+  // vertically (tables already build to the content width). Anything else
+  // flows across pages at the selected size.
+  let preparedTables = document.tables.map(prepareTable)
+  if (fmt.scaling !== 'fit-width') {
+    const estimatedHeight =
+      headingHeight() +
+      document.tables.reduce(
+        (sum, table, index) =>
+          sum +
+          measureServiceLineHeight(table) +
+          preparedTables[index].heights.reduce(
+            (rowSum, height) => rowSum + height,
+            0,
+          ) +
+          4,
+        0,
+      ) +
+      (voices.length > 0 ? 3 + voices.length * 5.6 : 0)
+    const availableHeight = pageHeight - margins.top - margins.bottom
+    const autoScale =
+      estimatedHeight > 0 ? availableHeight / estimatedHeight : 1
+    const pageScale =
+      fmt.scaling === 'fit-page'
+        ? Math.min(1, Math.max(0.4, autoScale))
+        : autoScale >= 0.62
+          ? Math.min(1, autoScale)
+          : 1
+    if (pageScale < 1) {
+      fontScale = baseFontScale * pageScale
+      preparedTables = document.tables.map(prepareTable)
+    }
+  }
+
   drawHeading()
-  for (const table of document.tables) {
-    const prep = prepareTable(table)
+  for (const [tableIndex, table] of document.tables.entries()) {
+    const prep = preparedTables[tableIndex]
     const firstRowHeight = prep.heights[0] ?? 0
     const serviceHeight = measureServiceLineHeight(table)
     // Keep the service line with its table: if the line fits on this page but
@@ -431,7 +479,8 @@ export async function exportKoroTablePdf(
     // the next page. Page-break first (only when the table does fit there)
     // so the line prints exactly once, above its rows.
     const fitsOnFreshPage =
-      margin + headingHeight() + serviceHeight + firstRowHeight <= pageBottom
+      margins.top + headingHeight() + serviceHeight + firstRowHeight <=
+      pageBottom
     if (
       table.rows.length > 0 &&
       fitsOnFreshPage &&

@@ -1,13 +1,19 @@
 import type { KoroDocument, KoroTable } from '@/core/types/koro'
 import type { KoroRosterEntry, KoroSuguanVoiceSection } from '@/lib/koro'
 import type { VoicePosition } from '@/core/types/suguan'
-import { FONT_SIZE_PRESETS, docPaperDimensionsMm } from '@/lib/suguanUtils'
+import {
+  FONT_SIZE_PRESETS,
+  docMarginsMm,
+  docPaperDimensionsMm,
+  resolveFontSizePreset,
+} from '@/lib/suguanUtils'
 import { fitFontSizePt, suguanSheetAccent } from '@/lib/suguanExport'
 import {
   balanceKoroVoiceSections,
   buildKoroTableVoiceSections,
   formatKoroTime,
   koroDayLabel,
+  koroSuguanDocFormat,
 } from '@/lib/koro'
 import { formatDateLongDate } from '@/lib/format'
 import {
@@ -58,24 +64,23 @@ export async function exportKoroAsSuguanPdf(
   signatureNames?: SignatureNames,
 ): Promise<Blob | void> {
   const { jsPDF } = await import('jspdf')
-  const dimensions = docPaperDimensionsMm({
-    paperSize: 'legal',
-    orientation: 'portrait',
-    margins: 'normal',
-    scaling: 'auto',
-    fontSize: 'normal',
-  })
-  const margin = 10
+  const fmt = koroSuguanDocFormat(document)
+  const dimensions = docPaperDimensionsMm(fmt)
+  const margins = docMarginsMm(fmt)
   const pageWidth = dimensions.width
-  const containerWidth = pageWidth - margin * 2
+  const containerWidth = pageWidth - margins.left - margins.right
   const halfWidth = containerWidth / 2
   const numberWidth = 9
   const signatureWidth = 20
   const nameWidth = halfWidth - numberWidth - signatureWidth
   const title = document.title.trim() || 'SPECIAL OCCASION'
-  const fontPreset = FONT_SIZE_PRESETS[document.exportFontSize ?? 'large']
+  const fontPreset = resolveFontSizePreset(fmt)
   const fontScale =
     fontPreset.bodyFontSize / FONT_SIZE_PRESETS.normal.bodyFontSize
+  const spacingMm =
+    (((fmt.tableSpacingBeforePt ?? 0) + (fmt.tableSpacingAfterPt ?? 0)) *
+      25.4) /
+    72
   const accent = suguanSheetAccent(document.group)
   const serviceFill = hexToRgb(accent.pagtupadFill)
   const organistForTable = (table: KoroTable) =>
@@ -86,7 +91,7 @@ export async function exportKoroAsSuguanPdf(
     )
 
   const pdf = new jsPDF({
-    orientation: 'portrait',
+    orientation: fmt.orientation,
     unit: 'mm',
     format: [dimensions.width, dimensions.height],
   })
@@ -135,7 +140,8 @@ export async function exportKoroAsSuguanPdf(
     ])
 
   const drawSheet = (table: KoroTable, firstPage: boolean) => {
-    if (!firstPage) pdf.addPage([dimensions.width, dimensions.height], 'portrait')
+    if (!firstPage)
+      pdf.addPage([dimensions.width, dimensions.height], fmt.orientation)
 
     const choirTitle = (table.title ?? '').trim() || 'PRINCIPAL CHOIR'
     const dateLabel = table.date ? formatDateLongDate(table.date) : ''
@@ -154,27 +160,32 @@ export async function exportKoroAsSuguanPdf(
     const voiceRowHeight = 6 * fontScale
     const memberRowHeight = 5.8 * fontScale
     const signatureHeight = 17 * fontScale
-    const organistHeight = organist ? voiceRowHeight + memberRowHeight : 0
+    const organistHeight = organist
+      ? voiceRowHeight + memberRowHeight + spacingMm * 2
+      : 0
     const rowCount = Math.max(leftRows.length, rightRows.length, 1)
+    // A Suguan sheet is one page per table by design, so it always fits to
+    // the page (whatever the scaling option); spacing adds on top of the
+    // scaled row heights, as in the Organist PDF.
     const contentHeight =
       headingHeight +
       dateBandHeight +
       columnHeaderHeight +
-      rowCount * Math.max(voiceRowHeight, memberRowHeight) +
+      rowCount * (Math.max(voiceRowHeight, memberRowHeight) + spacingMm) +
       organistHeight +
       signatureHeight
-    const availableHeight = dimensions.height - margin * 2
+    const availableHeight = dimensions.height - margins.top - margins.bottom
     const scale = Math.min(1, Math.max(0.4, availableHeight / contentHeight))
     const scaledHeading = headingHeight * scale
     const scaledDateBand = dateBandHeight * scale
     const scaledColumnHeader = columnHeaderHeight * scale
-    const scaledVoiceRow = voiceRowHeight * scale
-    const scaledMemberRow = memberRowHeight * scale
+    const scaledVoiceRow = voiceRowHeight * scale + spacingMm
+    const scaledMemberRow = memberRowHeight * scale + spacingMm
     const scaledSignature = signatureHeight * scale
     const scaledOrganistVoice = scaledVoiceRow
     const scaledOrganistMember = scaledMemberRow
 
-    let y = margin
+    let y = margins.top
 
     // The title header keeps its own classic fonts (Helvetica bold +
     // Times italic) regardless of the body font below it.
@@ -242,16 +253,16 @@ export async function exportKoroAsSuguanPdf(
       }
     }
 
-    drawCell(margin, containerWidth, scaledDateBand, serviceFill)
+    drawCell(margins.left, containerWidth, scaledDateBand, serviceFill)
     pdf.setFont(FONT, 'bold')
     pdf.setFontSize(Math.max(6, fontPreset.headerFontSize * scale))
-    pdf.text(`PETSA: ${dateLabel}`, margin + 3, y + scaledDateBand * 0.65)
+    pdf.text(`PETSA: ${dateLabel}`, margins.left + 3, y + scaledDateBand * 0.65)
     pdf.text(serviceDay.toUpperCase(), centerX, y + scaledDateBand * 0.65, {
       align: 'center',
     })
     pdf.text(
       formatKoroTime(serviceTime),
-      pageWidth - margin - 3,
+      pageWidth - margins.right - 3,
       y + scaledDateBand * 0.65,
       { align: 'right' },
     )
@@ -274,8 +285,8 @@ export async function exportKoroAsSuguanPdf(
         cellX += widths[index]
       }
     }
-    drawPanelHeader(margin)
-    drawPanelHeader(margin + halfWidth)
+    drawPanelHeader(margins.left)
+    drawPanelHeader(margins.left + halfWidth)
     y += scaledColumnHeader
 
     for (let index = 0; index < rowCount; index++) {
@@ -285,8 +296,8 @@ export async function exportKoroAsSuguanPdf(
         left?.kind === 'voice' || right?.kind === 'voice'
           ? scaledVoiceRow
           : scaledMemberRow
-      drawPanelRow(margin, left, rowHeight)
-      drawPanelRow(margin + halfWidth, right, rowHeight)
+      drawPanelRow(margins.left, left, rowHeight)
+      drawPanelRow(margins.left + halfWidth, right, rowHeight)
       y += rowHeight
     }
 
@@ -295,11 +306,11 @@ export async function exportKoroAsSuguanPdf(
         kind: 'voice',
         section: { voicePosition: '', label: 'ORGANISTA', members: [] },
       }
-      drawPanelRow(margin, organistHeader, scaledOrganistVoice)
-      drawPanelRow(margin + halfWidth, undefined, scaledOrganistVoice)
+      drawPanelRow(margins.left, organistHeader, scaledOrganistVoice)
+      drawPanelRow(margins.left + halfWidth, undefined, scaledOrganistVoice)
       y += scaledOrganistVoice
       drawPanelRow(
-        margin,
+        margins.left,
         {
           kind: 'member',
           name: `${organist.lastName}, ${organist.firstName}`,
@@ -307,7 +318,7 @@ export async function exportKoroAsSuguanPdf(
         },
         scaledOrganistMember,
       )
-      drawPanelRow(margin + halfWidth, undefined, scaledOrganistMember)
+      drawPanelRow(margins.left + halfWidth, undefined, scaledOrganistMember)
       y += scaledOrganistMember
     }
 
@@ -317,7 +328,7 @@ export async function exportKoroAsSuguanPdf(
       { name: sig.destinadoName, label: 'DESTINADO' },
     ]
     for (let index = 0; index < signatories.length; index++) {
-      const x = margin + index * signatureHalf
+      const x = margins.left + index * signatureHalf
       drawCell(x, signatureHalf, scaledSignature, [255, 255, 255])
       const { name, label } = signatories[index]
       if (name) {
@@ -348,7 +359,12 @@ export async function exportKoroAsSuguanPdf(
         y + scaledSignature * 0.44,
       )
     }
-    pdf.rect(margin, margin, containerWidth, y + scaledSignature - margin)
+    pdf.rect(
+      margins.left,
+      margins.top,
+      containerWidth,
+      y + scaledSignature - margins.top,
+    )
   }
 
   document.tables.forEach((table, index) => drawSheet(table, index === 0))

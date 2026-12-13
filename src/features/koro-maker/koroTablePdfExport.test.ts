@@ -250,6 +250,25 @@ test('each table prints its own organist line, and none when it has no organist'
   assert.equal(text.split('ORGANIST:').length - 1, 2)
 })
 
+test('seating PDF honours the saved document format (A4 portrait)', async () => {
+  const document = documentWithSeats()
+  document.seatingDocFormat = {
+    paperSize: 'a4',
+    orientation: 'portrait',
+    margins: 'narrow',
+    scaling: 'auto',
+    fontSize: 'normal',
+  }
+  const text = await pdfText(document)
+  const mediaBox = text.match(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/)
+  assert.ok(mediaBox, 'expected a page MediaBox')
+  const width = Number(mediaBox[1])
+  const height = Number(mediaBox[2])
+  assert.ok(width < height, `expected portrait, got ${width}x${height}`)
+  assert.ok(Math.abs(width - 595.28) < 2, `expected A4 width, got ${width}`)
+  assert.ok(Math.abs(height - 841.89) < 2, `expected A4 height, got ${height}`)
+})
+
 test('an empty date and title still produce a printable sheet', async () => {
   const document = createKoroDocument()
   document.title = ''

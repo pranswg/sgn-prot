@@ -18,6 +18,8 @@ import {
   fillKoroTable,
   formatKoroTime,
   koroDayLabel,
+  koroSeatingDocFormat,
+  koroSuguanDocFormat,
   koroVoiceColor,
   moveKoroSeat,
   normalizeKoroDocument,
@@ -391,6 +393,38 @@ test('normalizing keeps a table organist that was explicitly cleared', () => {
   document.tables[0].organistMemberId = ''
   const normalized = normalizeKoroDocument(document)
   assert.equal(normalized.tables[0].organistMemberId, '')
+})
+
+test('doc format resolvers derive the legacy Legal defaults from exportFontSize', () => {
+  const document = createKoroDocument()
+  document.seatingDocFormat = undefined
+  document.suguanDocFormat = undefined
+  document.exportFontSize = 'small'
+  const seating = koroSeatingDocFormat(document)
+  assert.equal(seating.paperSize, 'legal')
+  assert.equal(seating.orientation, 'landscape')
+  assert.equal(seating.fontSize, 'small')
+  const suguan = koroSuguanDocFormat(document)
+  assert.equal(suguan.paperSize, 'legal')
+  assert.equal(suguan.orientation, 'portrait')
+  assert.equal(suguan.fontSize, 'small')
+})
+
+test('doc format resolvers preserve a saved format', () => {
+  const document = createKoroDocument()
+  document.seatingDocFormat = {
+    paperSize: 'a4',
+    orientation: 'portrait',
+    margins: 'narrow',
+    scaling: 'fit-page',
+    fontSize: 'custom',
+    customBodyFontSize: 9,
+  }
+  const resolved = koroSeatingDocFormat(document)
+  assert.equal(resolved.paperSize, 'a4')
+  assert.equal(resolved.orientation, 'portrait')
+  assert.equal(resolved.scaling, 'fit-page')
+  assert.equal(resolved.fontSize, 'custom')
 })
 
 test('per-table voice sections only read that table', () => {

@@ -2,8 +2,13 @@ import { nanoid } from 'nanoid'
 import type { KoroCell, KoroDocument, KoroRow, KoroTable } from '@/core/types/koro'
 import type { Member } from '@/core/types/member'
 import type { VoicePosition } from '@/core/types/suguan'
-import type { Suguan, SuguanAssignment } from '@/core/types/suguan'
+import type {
+  Suguan,
+  SuguanAssignment,
+  SuguanDocFormat,
+} from '@/core/types/suguan'
 import { todayPHT, weekdayOf } from '@/lib/phDate'
+import { normalizeDocFormat } from '@/lib/suguanUtils'
 
 export const KORO_DEFAULT_COLUMNS = 15
 
@@ -361,6 +366,61 @@ export function normalizeKoroDocument(document: KoroDocument): KoroDocument {
   return { ...document, tables }
 }
 
+/**
+ * The format both Koro exports printed with before document setup existed:
+ * Legal landscape for the wide seating chart, Legal portrait for the Suguan
+ * sheet, each with its historical uniform margins. New documents start here;
+ * legacy ones (no stored format) resolve to the same via the helpers below,
+ * with the font size taken from the legacy `exportFontSize`.
+ */
+const KORO_SEATING_DOC_FORMAT: SuguanDocFormat = {
+  paperSize: 'legal',
+  orientation: 'landscape',
+  margins: 'custom',
+  customMarginTopMm: 12,
+  customMarginBottomMm: 12,
+  customMarginLeftMm: 12,
+  customMarginRightMm: 12,
+  scaling: 'auto',
+  fontSize: 'large',
+  tableSpacingBeforePt: 0,
+  tableSpacingAfterPt: 0,
+}
+
+const KORO_SUGUAN_DOC_FORMAT: SuguanDocFormat = {
+  paperSize: 'legal',
+  orientation: 'portrait',
+  margins: 'custom',
+  customMarginTopMm: 10,
+  customMarginBottomMm: 10,
+  customMarginLeftMm: 10,
+  customMarginRightMm: 10,
+  scaling: 'auto',
+  fontSize: 'large',
+  tableSpacingBeforePt: 0,
+  tableSpacingAfterPt: 0,
+}
+
+/** The seating-chart export format: the saved one, or the legacy default. */
+export function koroSeatingDocFormat(document: KoroDocument): SuguanDocFormat {
+  return normalizeDocFormat(
+    document.seatingDocFormat ?? {
+      ...KORO_SEATING_DOC_FORMAT,
+      fontSize: document.exportFontSize ?? 'large',
+    },
+  )
+}
+
+/** The Suguan-sheet export format: the saved one, or the legacy default. */
+export function koroSuguanDocFormat(document: KoroDocument): SuguanDocFormat {
+  return normalizeDocFormat(
+    document.suguanDocFormat ?? {
+      ...KORO_SUGUAN_DOC_FORMAT,
+      fontSize: document.exportFontSize ?? 'large',
+    },
+  )
+}
+
 export function createKoroDocument(): KoroDocument {
   const now = new Date().toISOString()
   const date = todayPHT()
@@ -373,6 +433,8 @@ export function createKoroDocument(): KoroDocument {
     organistMemberId: '',
     destinadoName: '',
     exportFontSize: 'large',
+    seatingDocFormat: { ...KORO_SEATING_DOC_FORMAT },
+    suguanDocFormat: { ...KORO_SUGUAN_DOC_FORMAT },
     group: 'mixed',
     tables: [createKoroTable('PRINCIPAL CHOIR GROUP', KORO_DEFAULT_ROW_COLUMNS, { date, time: '06:00' })],
     createdAt: now,

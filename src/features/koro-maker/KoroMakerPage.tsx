@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeftRight, Check, Grid2X2, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Check, FileText, Grid2X2, Plus, Trash2 } from 'lucide-react'
 import { ExportMenu } from '@/components/ExportMenu'
+import { DisclosureSection } from '@/components/DisclosureSection'
+import { DocumentSetupStep } from '@/features/suguan-builder/DocumentSetupStep'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/PageHeader'
 import { cn } from '@/lib/utils'
@@ -24,6 +26,8 @@ import {
   fillKoroDocument,
   fillKoroTable,
   koroDayLabel,
+  koroSeatingDocFormat,
+  koroSuguanDocFormat,
   koroVoiceColor,
   moveKoroSeat,
   removeKoroRow,
@@ -60,10 +64,14 @@ import {
 import { memberIsOrganist } from '@/core/constants/memberMembership'
 import type { KoroCell, KoroTable } from '@/core/types/koro'
 import type { Choir, Member } from '@/core/types/member'
-import type { DocFontSize, SuguanGroup } from '@/core/types/suguan'
+import type { SuguanGroup } from '@/core/types/suguan'
 import { exportKoroAsSuguanPdf } from './koroPdfExport'
 import { exportKoroAsSuguanDocx } from './koroSuguanDocxExport'
-import { resolveSignatureNames } from '@/lib/suguanUtils'
+import {
+  PAPER_SIZE_LABELS,
+  resolveFontSizePreset,
+  resolveSignatureNames,
+} from '@/lib/suguanUtils'
 import { exportKoroTablePdf } from './koroTablePdfExport'
 import { exportKoroTableDocx } from './koroTableDocxExport'
 import { useExportPreview } from '@/hooks/useExportPreview'
@@ -111,6 +119,7 @@ export function KoroMakerPage() {
   const [dropTableId, setDropTableId] = useState<string | null>(null)
   const [hidePlaced, setHidePlaced] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [documentSetupOpen, setDocumentSetupOpen] = useState(false)
   const [selectedMemberIds, setSelectedMemberIds] = useState<Set<string>>(
     new Set(),
   )
@@ -182,6 +191,14 @@ export function KoroMakerPage() {
     { dutyRoles: [], destinadoName: document.destinadoName },
     availableMembers,
   )
+  const seatingDocFormat = koroSeatingDocFormat(document)
+  const suguanDocFormat = koroSuguanDocFormat(document)
+  const formatSummary = (
+    fmt: typeof seatingDocFormat,
+  ) =>
+    `${PAPER_SIZE_LABELS[fmt.paperSize].short} · ${
+      fmt.orientation === 'landscape' ? 'Landscape' : 'Portrait'
+    } · ${resolveFontSizePreset(fmt).bodyFontSize} pt`
   const toggleSelectedMember = (memberId: string) =>
     setSelectedMemberIds((current) => {
       const next = new Set(current)
@@ -771,26 +788,6 @@ export function KoroMakerPage() {
           </Select>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="koro-export-font-size">Export font size</Label>
-          <Select
-            value={document.exportFontSize ?? 'large'}
-            onValueChange={(value) =>
-              updateDocument(document.id, {
-                exportFontSize: value as Exclude<DocFontSize, 'custom'>,
-              })
-            }
-          >
-            <SelectTrigger id="koro-export-font-size" className="h-9 w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="small">Small — fit more names</SelectItem>
-              <SelectItem value="normal">Normal</SelectItem>
-              <SelectItem value="large">Large — easier to read</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="grid gap-2">
           <Label htmlFor="koro-destinado">Destinado</Label>
           <Input
             id="koro-destinado"
@@ -816,6 +813,49 @@ export function KoroMakerPage() {
           </Button>
         </div>
       </section>
+
+      <DisclosureSection
+        open={documentSetupOpen}
+        onToggle={() => setDocumentSetupOpen((open) => !open)}
+        icon={FileText}
+        title="Document setup"
+        summary={`Seating: ${formatSummary(seatingDocFormat)} · Suguan: ${formatSummary(suguanDocFormat)}`}
+      >
+        <div className="space-y-6 p-4">
+          <div className="space-y-3">
+            <div>
+              <h3 className="text-sm font-semibold">Seating chart</h3>
+              <p className="text-xs text-muted-foreground">
+                Applies to the exported table PDF and Word files.
+              </p>
+            </div>
+            <DocumentSetupStep
+              embedded
+              nameOnlyFontSize={false}
+              value={seatingDocFormat}
+              onChange={(seatingDocFormat) =>
+                updateDocument(document.id, { seatingDocFormat })
+              }
+            />
+          </div>
+          <div className="space-y-3 border-t border-border/60 pt-5">
+            <div>
+              <h3 className="text-sm font-semibold">Suguan sheet</h3>
+              <p className="text-xs text-muted-foreground">
+                Applies to the Export as Suguan PDF and Word files.
+              </p>
+            </div>
+            <DocumentSetupStep
+              embedded
+              nameOnlyFontSize={false}
+              value={suguanDocFormat}
+              onChange={(suguanDocFormat) =>
+                updateDocument(document.id, { suguanDocFormat })
+              }
+            />
+          </div>
+        </div>
+      </DisclosureSection>
 
       {counts && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border/70 bg-card px-4 py-3 text-xs">

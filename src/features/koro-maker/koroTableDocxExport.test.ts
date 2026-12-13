@@ -72,6 +72,25 @@ test('table Word export creates a document blob', async () => {
   assert.ok(blob.size > 0)
 })
 
+test('table Word export honours a saved document format', async () => {
+  const document = documentWithOrgan()
+  document.seatingDocFormat = {
+    paperSize: 'a4',
+    orientation: 'portrait',
+    margins: 'narrow',
+    scaling: 'auto',
+    fontSize: 'normal',
+  }
+  const blob = await createKoroTableDocxBlob(document, members, voices, {
+    localeName: 'Sta. Monica',
+  })
+  assert.equal(
+    blob.type,
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  )
+  assert.ok(blob.size > 0)
+})
+
 test('table Word export survives an empty document', async () => {
   const document = createKoroDocument()
   document.title = ''

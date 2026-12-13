@@ -4,7 +4,9 @@ import type { KoroRosterEntry, KoroSuguanVoiceSection } from '@/lib/koro'
 import type { VoicePosition } from '@/core/types/suguan'
 import {
   FONT_SIZE_PRESETS,
+  docMarginsMm,
   docPaperDimensionsMm,
+  resolveFontSizePreset,
   resolveSignatureNames,
   type SignatureNames,
 } from '@/lib/suguanUtils'
@@ -14,6 +16,7 @@ import {
   buildKoroTableVoiceSections,
   formatKoroTime,
   koroDayLabel,
+  koroSuguanDocFormat,
 } from '@/lib/koro'
 import { formatDateLongDate } from '@/lib/format'
 import {
@@ -90,15 +93,12 @@ export async function createKoroSuguanDocxBlob(
     WidthType,
   } = await import('docx')
 
-  const dimensions = docPaperDimensionsMm({
-    paperSize: 'legal',
-    orientation: 'portrait',
-    margins: 'normal',
-    scaling: 'auto',
-    fontSize: 'normal',
-  })
-  const marginMm = 10
-  const contentWidthTwips = toTwips(dimensions.width - marginMm * 2)
+  const fmt = koroSuguanDocFormat(document)
+  const dimensions = docPaperDimensionsMm(fmt)
+  const margins = docMarginsMm(fmt)
+  const contentWidthTwips = toTwips(
+    dimensions.width - margins.left - margins.right,
+  )
   const halfTwips = Math.floor(contentWidthTwips / 2)
   const numberTwips = toTwips(9)
   const signatureTwips = toTwips(20)
@@ -113,9 +113,13 @@ export async function createKoroSuguanDocxBlob(
   ]
 
   const title = document.title.trim() || 'SPECIAL OCCASION'
-  const fontPreset = FONT_SIZE_PRESETS[document.exportFontSize ?? 'large']
+  const fontPreset = resolveFontSizePreset(fmt)
   const fontScale =
     fontPreset.bodyFontSize / FONT_SIZE_PRESETS.normal.bodyFontSize
+  const spacingMm =
+    (((fmt.tableSpacingBeforePt ?? 0) + (fmt.tableSpacingAfterPt ?? 0)) *
+      25.4) /
+    72
   const accent = suguanSheetAccent(document.group)
   const organistForTable = (table: KoroTable) =>
     members.find(
@@ -210,7 +214,7 @@ export async function createKoroSuguanDocxBlob(
     const widths = [numberTwips, nameTwips, signatureTwips]
     return new TableRow({
       cantSplit: true,
-      height: { value: toTwips(rowHeightMm), rule: 'atLeast' },
+      height: { value: toTwips(rowHeightMm + spacingMm), rule: 'atLeast' },
       children: [...cellsFor(left), ...cellsFor(right)].map((cell, index) =>
         makeCell(cell.text, widths[index % 3], {
           bold: cell.bold,
@@ -441,16 +445,27 @@ export async function createKoroSuguanDocxBlob(
       {
         properties: {
           page: {
-            size: {
-              width: toTwips(dimensions.width),
-              height: toTwips(dimensions.height),
-              orientation: PageOrientation.PORTRAIT,
-            },
+            size:
+              fmt.orientation === 'landscape'
+                ? {
+                    width: toTwips(
+                      Math.min(dimensions.width, dimensions.height),
+                    ),
+                    height: toTwips(
+                      Math.max(dimensions.width, dimensions.height),
+                    ),
+                    orientation: PageOrientation.LANDSCAPE,
+                  }
+                : {
+                    width: toTwips(dimensions.width),
+                    height: toTwips(dimensions.height),
+                    orientation: PageOrientation.PORTRAIT,
+                  },
             margin: {
-              top: toTwips(marginMm),
-              bottom: toTwips(marginMm),
-              left: toTwips(marginMm),
-              right: toTwips(marginMm),
+              top: toTwips(margins.top),
+              bottom: toTwips(margins.bottom),
+              left: toTwips(margins.left),
+              right: toTwips(margins.right),
             },
           },
         },

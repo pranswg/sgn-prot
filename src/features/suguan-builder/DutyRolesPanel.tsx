@@ -111,8 +111,8 @@ export function DutyRolesPanel({
       officerPool
         .filter((m) => m.isActive)
         .sort((a, b) =>
-          `${a.lastName} ${a.firstName}`.localeCompare(
-            `${b.lastName} ${b.firstName}`,
+          `${a.firstName} ${a.lastName}`.localeCompare(
+            `${b.firstName} ${b.lastName}`,
             undefined,
             { sensitivity: 'base' },
           ),

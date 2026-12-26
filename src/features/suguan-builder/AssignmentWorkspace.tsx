@@ -134,11 +134,11 @@ const DRAG_TYPE = 'application/x-suguan-assignment'
 /** Stable empty set, so the occasion layout does not rebuild `bookedIds`. */
 const EMPTY_IDS: Set<string> = new Set()
 
-/** Alphabetical by last name, then first name. */
+/** Alphabetical by first name, then last name. */
 function compareMembers(a: Member, b: Member): number {
   return (
-    a.lastName.localeCompare(b.lastName, undefined, { sensitivity: 'base' }) ||
-    a.firstName.localeCompare(b.firstName, undefined, { sensitivity: 'base' })
+    a.firstName.localeCompare(b.firstName, undefined, { sensitivity: 'base' }) ||
+    a.lastName.localeCompare(b.lastName, undefined, { sensitivity: 'base' })
   )
 }
 

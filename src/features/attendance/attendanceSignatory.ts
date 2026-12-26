@@ -29,8 +29,8 @@ export function attendancePangulongMembers(
 ): Member[] {
   return activePangulongMembers(signatoryMembers, dutyRoles).sort(
     (left, right) =>
-      `${left.lastName} ${left.firstName}`.localeCompare(
-        `${right.lastName} ${right.firstName}`,
+      `${left.firstName} ${left.lastName}`.localeCompare(
+        `${right.firstName} ${right.lastName}`,
       ),
   )
 }

@@ -46,8 +46,8 @@ export interface OrganistaAssignmentsConfig {
 
 function compareOrganistas(a: Member, b: Member): number {
   return (
-    a.lastName.localeCompare(b.lastName, undefined, { sensitivity: 'base' }) ||
-    a.firstName.localeCompare(b.firstName, undefined, { sensitivity: 'base' })
+    a.firstName.localeCompare(b.firstName, undefined, { sensitivity: 'base' }) ||
+    a.lastName.localeCompare(b.lastName, undefined, { sensitivity: 'base' })
   )
 }
 
@@ -148,7 +148,7 @@ export function OrganistaAssignments({
                     )
                     .map((member) => (
                       <SelectItem key={member.id} value={member.id}>
-                        {member.lastName}, {member.firstName}
+                        {member.firstName} {member.lastName}
                         {conflictIds?.has(member.id) && (
                           <AlertTriangle
                             className="ml-1 inline size-3.5 align-[-0.125em] text-amber-500"

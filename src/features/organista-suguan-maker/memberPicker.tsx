@@ -69,7 +69,11 @@ export function MemberPicker({
           .toLowerCase()
         return !taken.has(name)
       })
-      .sort((a, b) => a.lastName.localeCompare(b.lastName))
+      .sort(
+        (a, b) =>
+          a.firstName.localeCompare(b.firstName, undefined, { sensitivity: 'base' }) ||
+          a.lastName.localeCompare(b.lastName, undefined, { sensitivity: 'base' }),
+      )
       .map((member) => ({
         id: member.id,
         name: fullName(member.firstName, member.lastName),

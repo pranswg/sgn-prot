@@ -47,7 +47,13 @@ export function MemberSelector({
           return false
         return true
       })
-      .sort((a, b) => `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`))
+      .sort((a, b) =>
+        `${a.firstName} ${a.lastName}`.localeCompare(
+          `${b.firstName} ${b.lastName}`,
+          undefined,
+          { sensitivity: 'base' },
+        ),
+      )
   }, [candidates, excludedIds, query, voices])
 
   const toggle = (id: string) => {

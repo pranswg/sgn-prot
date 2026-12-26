@@ -255,8 +255,8 @@ export function pnkOfficerCandidates<
     .filter((member) => (member.isActive ?? false) && member.choir !== 'pnk')
     .sort(
       (a, b) =>
-        `${a.lastName} ${a.firstName}`.localeCompare(
-          `${b.lastName} ${b.firstName}`,
+        `${a.firstName} ${a.lastName}`.localeCompare(
+          `${b.firstName} ${b.lastName}`,
           undefined,
           { sensitivity: 'base' },
         ),

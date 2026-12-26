@@ -31,13 +31,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { formatDateKeyLongDate, isDateKey, todayPHT, type DateKey } from '@/lib/phDate'
 import type { AttendanceSheetOptions } from './attendancePdf'
 
@@ -129,16 +122,15 @@ export function AttendanceDialog({
   const [lastNameFirst, setLastNameFirst] = useState(
     sheet?.lastNameFirst ?? true,
   )
-  // The sheet stores the printed signatory name, not an id, so the picker is
-  // re-selected by matching that name against the current Master List.
-  const [pangulongMemberId, setPangulongMemberId] = useState(() => {
-    const name = sheet?.pangulongName
-    if (!name) return ''
-    return (
-      pangulongMembers.find(
-        (member) => attendancePangulongName(member) === name,
-      )?.id ?? ''
-    )
+  // The signatory is a free-text name with the detected AWS Master List
+  // Pangulong Mang-aawit candidates as suggestions, so a sheet can still be
+  // signed when detection finds nobody.
+  const [pangulongName, setPangulongName] = useState(() => {
+    const saved = sheet?.pangulongName?.trim()
+    if (saved) return saved
+    return pangulongMembers.length === 1
+      ? attendancePangulongName(pangulongMembers[0])
+      : ''
   })
   const [separateChoirs, setSeparateChoirs] = useState(
     sheet?.separateChoirs ?? false,
@@ -179,14 +171,12 @@ export function AttendanceDialog({
       setError('Add at least one attendance date.')
       return null
     }
-    const selectedPangulong =
-      pangulongMembers.find((member) => member.id === pangulongMemberId) ??
-      (pangulongMembers.length === 1 ? pangulongMembers[0] : undefined)
-    if (!selectedPangulong) {
+    const signatoryName = pangulongName.trim()
+    if (!signatoryName) {
       setError(
         pangulongMembers.length === 0
-          ? 'No active Pangulong Mang-aawit is available in the AWS Master List.'
-          : 'Select an active Pangulong Mang-aawit for the signatory.',
+          ? 'Type the Pangulong Mang-aawit name for the signatory.'
+          : 'Select or type the Pangulong Mang-aawit for the signatory.',
       )
       return null
     }
@@ -231,7 +221,7 @@ export function AttendanceDialog({
       separateChoirs: isPnk ? false : separateChoirs,
       lastNameFirst,
       docFormat,
-      pangulongName: attendancePangulongName(selectedPangulong),
+      pangulongName: signatoryName,
     }
   }
 
@@ -400,36 +390,33 @@ export function AttendanceDialog({
             <Label htmlFor="master-attendance-pangulong">
               Pangulong Mang-aawit signatory
             </Label>
-            <Select
-              value={pangulongMemberId}
-              onValueChange={(value) => {
-                setPangulongMemberId(value)
+            <Input
+              id="master-attendance-pangulong"
+              list="master-attendance-pangulong-options"
+              value={pangulongName}
+              onChange={(event) => {
+                setPangulongName(event.target.value)
                 setError('')
               }}
-            >
-              <SelectTrigger id="master-attendance-pangulong">
-                <SelectValue
-                  placeholder={
-                    pangulongMembers.length === 1
-                      ? `${pangulongMembers[0].firstName} ${pangulongMembers[0].lastName}`
-                      : 'Select Pangulong Mang-aawit'
-                  }
+              placeholder={
+                pangulongMembers.length > 0
+                  ? 'Select or type a name'
+                  : 'Type the Pangulong Mang-aawit name'
+              }
+              autoComplete="off"
+            />
+            <datalist id="master-attendance-pangulong-options">
+              {pangulongMembers.map((member) => (
+                <option
+                  key={member.id}
+                  value={attendancePangulongName(member)}
                 />
-              </SelectTrigger>
-              <SelectContent>
-                {pangulongMembers.map((member) => (
-                  <SelectItem key={member.id} value={member.id}>
-                    {[member.lastName, member.firstName, member.middleName]
-                      .filter(Boolean)
-                      .join(', ')}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              ))}
+            </datalist>
             <p className="text-xs text-muted-foreground">
               {isPnk
-                ? 'Detected from the active Pangulong Mang-aawit in the AWS Master List, then printed under “Naghanda:”.'
-                : 'Printed under “Naghanda:” with the Pangulong Mang-aawit title.'}
+                ? 'Detected from the active Pangulong Mang-aawit in the AWS Master List when available; pick a suggestion or type a name manually.'
+                : 'Pick an active Pangulong Mang-aawit from the Master List or type a name manually.'}
             </p>
           </section>
 

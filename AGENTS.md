@@ -1017,8 +1017,11 @@ boundaries, so a change in one feature rarely reaches another.
   and the signatory is detected from the active Pangulong Mang-aawit in the AWS
   Master List** (`attendanceSignatory.ts` / `activePangulongMembers`): PNK's
   Master List has no rank sections, so PNK sheets read the AWS list rather than
-  the PNK roster, and the dialog's picker lists those AWS candidates. Sheets
-  saved before this rule fall back to the detected AWS signatory at export;
+  the PNK roster. The dialog's signatory field is a type-or-pick input: the
+  detected AWS Pangulong Mang-aawit is prefilled when there is exactly one, the
+  AWS candidates are suggestions, and a manually typed name is accepted too, so
+  a sheet can still be signed when detection finds nobody. Sheets saved before
+  this rule fall back to the detected AWS signatory at export;
   both `attendancePdf.ts` and `attendanceWord.ts` reserve the signature space
   for PNK too.
 - **Attendance sheets are editable after they are created.** The same

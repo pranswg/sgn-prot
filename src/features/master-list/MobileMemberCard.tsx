@@ -1,14 +1,10 @@
 import { MoreVertical } from 'lucide-react'
-import {
-  MemberLifecycleBadge,
-  ReturnedMemberBadge,
-} from '@/components/StatusBadges'
+import { MemberLifecycleBadge } from '@/components/StatusBadges'
 import { Button } from '@/components/ui/button'
 import { memberPositionLabel } from '@/core/constants/memberMembership'
 import type { DutyRole, VoicePosition } from '@/core/types/suguan'
 import type { Member } from '@/core/types/member'
 import { formatMemberName, type MemberSort } from '@/lib/memberDirectory'
-import { memberIsReturned } from '@/lib/memberHistory'
 import { memberRankNames } from '@/lib/memberRanks'
 import { MemberInitialsAvatar } from './MemberInitialsAvatar'
 
@@ -78,7 +74,6 @@ export function MobileMemberCard({
         </button>
 
         <div className="flex shrink-0 items-center gap-1">
-          {memberIsReturned(member) && <ReturnedMemberBadge />}
           <MemberLifecycleBadge member={member} />
           {hasActions && (
             <Button

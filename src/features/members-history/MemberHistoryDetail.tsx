@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import {
   MemberLifecycleBadge,
+  ReturnedMemberBadge,
 } from '@/components/StatusBadges'
 import type { Member, MemberHistoryEvent, TransferReason } from '@/core/types/member'
 import { useMemberStore } from '@/store/memberStore'
@@ -108,6 +109,7 @@ function LifecycleHeader({ member, reference, canManage, onRequestRestore }: Lif
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         <MemberLifecycleBadge member={member} />
+        {memberIsReturned(member) && <ReturnedMemberBadge />}
         {memberIsReturned(member) && (
           <span className="text-[0.6875rem] font-medium text-brand-teal">
             {periods} {periods === 1 ? 'term' : 'terms'}

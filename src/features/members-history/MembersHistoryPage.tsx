@@ -3,10 +3,7 @@ import { toast } from 'sonner'
 import { ArchiveRestore, Search, X } from 'lucide-react'
 import { MobileDirectoryHeader } from '@/components/MobileDirectoryHeader'
 import { PageHeader } from '@/components/PageHeader'
-import {
-  MemberLifecycleBadge,
-  ReturnedMemberBadge,
-} from '@/components/StatusBadges'
+import { MemberLifecycleBadge } from '@/components/StatusBadges'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -50,7 +47,6 @@ import {
 import {
   belongsInMemberHistory,
   memberHistoryYears,
-  memberIsReturned,
   memberLifecycleStatus,
   memberMembershipSummary,
 } from '@/lib/memberHistory'
@@ -114,7 +110,6 @@ function HistoryCard({
             <div className="min-w-0 leading-tight">
               <p className="flex items-center gap-1.5 text-sm font-semibold tracking-tight text-foreground">
                 <span className="truncate">{formatMemberName(member)}</span>
-                {memberIsReturned(member) && <ReturnedMemberBadge />}
               </p>
               <p className="mt-0.5 text-[0.6875rem] tabular-nums text-muted-foreground">
                 {reference ?? '—'}
@@ -312,7 +307,6 @@ export function MembersHistoryPage({ choir = 'aws' }: { choir?: Choir }) {
                         </p>
                         <p className="mt-0.5 flex items-center gap-1.5 text-[0.6875rem] tabular-nums text-muted-foreground">
                           {references.get(member.id) ?? '—'}
-                          {memberIsReturned(member) && <ReturnedMemberBadge />}
                         </p>
                       </div>
                     </div>

@@ -11,14 +11,12 @@ import {
 } from '@/components/ui/table'
 import {
   MemberLifecycleBadge,
-  ReturnedMemberBadge,
   VoiceBadge,
 } from '@/components/StatusBadges'
 import { memberPositionLabel } from '@/core/constants/memberMembership'
 import type { DutyRole, VoicePosition } from '@/core/types/suguan'
 import type { Member } from '@/core/types/member'
 import { cn } from '@/lib/utils'
-import { memberIsReturned } from '@/lib/memberHistory'
 import {
   formatMemberName,
   groupMembersByGender,
@@ -288,9 +286,6 @@ export function MemberDirectoryTable({
                                 </p>
                                 <p className="mt-0.5 flex items-center gap-1.5 text-[0.6875rem] tabular-nums text-muted-foreground">
                                   {references.get(member.id) ?? '—'}
-                                  {memberIsReturned(member) && (
-                                    <ReturnedMemberBadge />
-                                  )}
                                 </p>
                               </div>
                             </div>

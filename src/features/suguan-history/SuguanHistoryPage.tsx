@@ -60,7 +60,7 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { useMemberStore } from '@/store/memberStore'
 import { formatDate } from '@/lib/format'
 import { exportSuguanExcel } from '@/lib/suguanExport'
-import { isPnkSuguan, suguanFileName } from '@/lib/suguanUtils'
+import { awsCoverageTag, isPnkSuguan, suguanFileName } from '@/lib/suguanUtils'
 import type { Choir } from '@/core/types/member'
 import { exportSuguanDocx } from '@/features/suguan-builder/suguanDocxExport'
 import { exportFileName } from '@/lib/exportNaming'
@@ -435,6 +435,10 @@ export function SuguanHistoryPage({
         : serviceName(item.record.serviceTypeId)
       : 'Organist Suguan'
 
+  /** AWS Choir Suguan coverage tag shown under the service name in the list. */
+  const historyCoverageTag = (item: HistoryItem): string =>
+    item.kind === 'suguan' ? awsCoverageTag(item.record) : ''
+
   const historyGroup = (item: HistoryItem) =>
     item.kind === 'suguan'
       ? item.record.group === 'babae'
@@ -624,6 +628,11 @@ export function SuguanHistoryPage({
                   <TableCell>{createdAtTime(item.record.createdAt)}</TableCell>
                   <TableCell>
                     <span className="block">{historyService(item)}</span>
+                    {historyCoverageTag(item) && (
+                      <span className="mt-0.5 block text-xs font-medium text-muted-foreground">
+                        {historyCoverageTag(item)}
+                      </span>
+                    )}
                     {item.kind === 'suguan' &&
                       item.record.extraOccasionBatchId && (
                         <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">

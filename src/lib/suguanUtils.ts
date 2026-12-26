@@ -419,6 +419,9 @@ export function coverageLabel(coverage: SuguanCoverage | null | undefined): stri
   if (coverage.template === 'weekend-2w') {
     return `2-Week Weekend — until ${endLabel}`
   }
+  if (coverage.template === 'one-month') {
+    return `1-Month Suguan — until ${endLabel}`
+  }
   return '1-Week Suguan (custom schedule)'
 }
 
@@ -476,7 +479,12 @@ export function normalizeCoverage(
   coverage?: SuguanCoverage | null,
 ): SuguanCoverage | null {
   if (!coverage) return null
-  const validTemplates = new Set<string>(['midweek-2w', 'weekend-2w', 'one-week'])
+  const validTemplates = new Set<string>([
+    'midweek-2w',
+    'weekend-2w',
+    'one-week',
+    'one-month',
+  ])
   const template = validTemplates.has(coverage.template)
     ? coverage.template
     : 'one-week'
@@ -631,6 +639,19 @@ export function isPagsambaSuguan(suguan: Suguan): boolean {
 /** True for a saved PNK Choir Suguan; every other record belongs to AWS. */
 export function isPnkSuguan(suguan: Pick<Suguan, 'choir'>): boolean {
   return suguan.choir === 'pnk'
+}
+
+/**
+ * The list tag for an AWS Choir Suguan's coverage: `Midweek` or `Weekend`.
+ * Blank for PNK records, Extra Occasions and records with no 2-week template.
+ */
+export function awsCoverageTag(
+  suguan: Pick<Suguan, 'choir' | 'coverage' | 'extraOccasion'>,
+): string {
+  if (suguan.extraOccasion || isPnkSuguan(suguan)) return ''
+  if (suguan.coverage?.template === 'midweek-2w') return 'Midweek'
+  if (suguan.coverage?.template === 'weekend-2w') return 'Weekend'
+  return ''
 }
 
 export function suguanTitle(suguan: Suguan): string {

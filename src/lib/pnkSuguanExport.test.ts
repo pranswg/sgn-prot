@@ -244,3 +244,25 @@ test('PNK Excel export prints the two-panel header and ORGANIST band', async () 
   assert.ok(texts.includes('ORGANIST'))
   assert.ok(!texts.some((text) => /binhi/i.test(text)))
 })
+
+test('Suguan History tag shows Midweek or Weekend only for AWS Choir Suguan', async () => {
+  const { awsCoverageTag } = await import('./suguanUtils.ts')
+  const base = makePnkSuguan({ choir: undefined })
+  assert.equal(
+    awsCoverageTag({ ...base, coverage: { template: 'midweek-2w', startDate: '2026-10-21' } }),
+    'Midweek',
+  )
+  assert.equal(
+    awsCoverageTag({ ...base, coverage: { template: 'weekend-2w', startDate: '2026-10-24' } }),
+    'Weekend',
+  )
+  assert.equal(
+    awsCoverageTag({ ...base, coverage: { template: 'one-week', startDate: '2026-10-22' } }),
+    '',
+  )
+  assert.equal(
+    awsCoverageTag({ ...base, choir: 'pnk', coverage: { template: 'midweek-2w', startDate: '2026-10-21' } }),
+    '',
+  )
+  assert.equal(awsCoverageTag({ ...base, extraOccasion: {} as never }), '')
+})

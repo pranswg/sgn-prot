@@ -154,7 +154,29 @@ export async function exportKoroAsSuguanPdf(
     const rightRows = rowsForSections(rightSections)
     const organist = organistForTable(table)
 
-    const headingHeight = 18 * fontScale
+    const PT_TO_MM = 25.4 / 72
+    const headingLineHeight = (pt: number, fit: number) =>
+      Math.max(6, pt * fit) * PT_TO_MM * 1.2
+    const titlePt = fontPreset.titleFontSize
+    const choirTitlePt = fontPreset.headerFontSize
+    /** Heading block at a given fit scale: the occasion title wraps instead of
+     *  running over the choir (table) title line below it. */
+    const measureHeading = (fit: number) => {
+      pdf.setFont('times', 'italic')
+      pdf.setFontSize(Math.max(6, titlePt * fit))
+      const occasionLines = title
+        ? (pdf.splitTextToSize(title.toUpperCase(), containerWidth - 8) as string[])
+        : []
+      const firstLineH = headingLineHeight(titlePt, fit)
+      const occasionH = occasionLines.length * firstLineH
+      const choirLineH = headingLineHeight(choirTitlePt, fit)
+      return {
+        occasionLines,
+        firstLineH,
+        choirLineH,
+        height: firstLineH + occasionH + choirLineH + 1.5,
+      }
+    }
     const dateBandHeight = 10 * fontScale
     const columnHeaderHeight = 7 * fontScale
     const voiceRowHeight = 6 * fontScale
@@ -167,16 +189,31 @@ export async function exportKoroAsSuguanPdf(
     // A Suguan sheet is one page per table by design, so it always fits to
     // the page (whatever the scaling option); spacing adds on top of the
     // scaled row heights, as in the Organist PDF.
-    const contentHeight =
-      headingHeight +
+    const nonHeadingHeight =
       dateBandHeight +
       columnHeaderHeight +
       rowCount * (Math.max(voiceRowHeight, memberRowHeight) + spacingMm) +
       organistHeight +
       signatureHeight
     const availableHeight = dimensions.height - margins.top - margins.bottom
-    const scale = Math.min(1, Math.max(0.4, availableHeight / contentHeight))
-    const scaledHeading = headingHeight * scale
+    let headingGeom = measureHeading(1)
+    let scale = Math.min(
+      1,
+      Math.max(0.4, availableHeight / (nonHeadingHeight + headingGeom.height)),
+    )
+    // Two passes so a title that wraps only after fitting still fits.
+    for (let pass = 0; pass < 2; pass += 1) {
+      headingGeom = measureHeading(scale)
+      scale = Math.min(
+        1,
+        Math.max(
+          0.4,
+          (availableHeight - headingGeom.height) / nonHeadingHeight,
+        ),
+      )
+    }
+    headingGeom = measureHeading(scale)
+    const scaledHeading = headingGeom.height
     const scaledDateBand = dateBandHeight * scale
     const scaledColumnHeader = columnHeaderHeight * scale
     const scaledVoiceRow = voiceRowHeight * scale + spacingMm
@@ -188,28 +225,33 @@ export async function exportKoroAsSuguanPdf(
     let y = margins.top
 
     // The title header keeps its own classic fonts (Helvetica bold +
-    // Times italic) regardless of the body font below it. Baseline offsets
-    // scale with BOTH the font preset and the fit scale — spacing by the fit
-    // scale alone pushed the choir-title line below the heading block (into
-    // the date band) whenever the preset was smaller than Normal.
-    const headingUnit = fontScale * scale
+    // Times italic) regardless of the body font below it. Each line advances
+    // by its own scaled height, so the occasion title never runs into the
+    // choir (table) title line above the date band.
+    const headingTop = y
+    let cursor = headingTop
+    const drawHeadingLine = (text: string, pt: number, lineH: number) => {
+      pdf.setFontSize(Math.max(6, pt * scale))
+      pdf.text(text, centerX, cursor + lineH * 0.78, { align: 'center' })
+      cursor += lineH
+    }
     pdf.setFont('helvetica', 'bold')
-    pdf.setFontSize(Math.max(6, fontPreset.titleFontSize * scale))
-    pdf.text('SUGUAN NG MGA MANG-AAWIT', centerX, y + 6 * headingUnit, {
-      align: 'center',
-    })
+    drawHeadingLine(
+      'SUGUAN NG MGA MANG-AAWIT',
+      titlePt,
+      headingGeom.firstLineH,
+    )
     pdf.setFont('times', 'italic')
-    pdf.setFontSize(Math.max(6, fontPreset.titleFontSize * scale))
-    pdf.text(title.toUpperCase(), centerX, y + 12 * headingUnit, {
-      align: 'center',
-      maxWidth: containerWidth - 8,
-    })
+    for (const line of headingGeom.occasionLines) {
+      drawHeadingLine(line, titlePt, headingGeom.firstLineH)
+    }
     pdf.setFont('helvetica', 'bold')
-    pdf.setFontSize(Math.max(6, fontPreset.headerFontSize * scale))
-    pdf.text(choirTitle.toUpperCase(), centerX, y + 18 * headingUnit, {
-      align: 'center',
-    })
-    y += scaledHeading
+    drawHeadingLine(
+      choirTitle.toUpperCase(),
+      choirTitlePt,
+      headingGeom.choirLineH,
+    )
+    y = headingTop + scaledHeading
 
     const drawCell = (
       x: number,

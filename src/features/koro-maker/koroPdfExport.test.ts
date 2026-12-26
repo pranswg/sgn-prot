@@ -168,3 +168,37 @@ test('Suguan PDF prints the Pangulong and Destinado names above their signature 
   assert.match(pdfContent, /PANGULONG MANG-AAWIT/)
   assert.match(pdfContent, /DESTINADO/)
 })
+
+test('a long occasion title wraps above the choir title instead of overlapping it', async () => {
+  const document = documentWithSopranoMembers()
+  document.title =
+    'YETG 2026 Annual Thanksgiving and Praise Celebration Paghahanda'
+  document.suguanDocFormat = {
+    paperSize: 'legal',
+    orientation: 'portrait',
+    margins: 'normal',
+    scaling: 'auto',
+    fontSize: 'small',
+  }
+  document.tables[0].title = 'GROUP 1'
+  document.tables[0].date = '2026-12-16'
+  document.tables[0].time = '19:00'
+  const pdf = await exportKoroAsSuguanPdf(document, members, voices, 'preview')
+  assert.ok(pdf instanceof Blob)
+  const text = await pdf.text()
+  const yOf = (needle: string) => {
+    const match = text.match(
+      new RegExp(`[\\d.]+ ([\\d.]+) Td\\s*\\(${needle}`),
+    )
+    assert.ok(match, `expected a positioned text run for ${needle}`)
+    return Number(match[1])
+  }
+  const occasionY = yOf('YETG 2026')
+  const groupY = yOf('GROUP 1')
+  const petsaY = yOf('PETSA:')
+  assert.ok(occasionY > groupY, 'choir title stays below the occasion title')
+  assert.ok(groupY > petsaY, 'choir title must stay above the date band')
+  // The gap between the occasion title and the choir title is at least one
+  // wrapped line's height, so the two never overlap.
+  assert.ok(occasionY - groupY > 4, 'title lines have room between them')
+})

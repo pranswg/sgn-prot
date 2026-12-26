@@ -6,7 +6,9 @@ import { cn } from '@/lib/utils'
 import { useSettingsStore } from '@/store/settingsStore'
 import { memberRankIds } from '@/lib/memberRanks'
 import {
+  OIC_2_DUTY_ROLE_ID,
   OIC_DUTY_ROLE_ID,
+  PM_DUTY_ROLE_ID,
   resolveOicDutyRole,
 } from '@/core/constants/dutyRoles'
 import type { Member } from '@/core/types/member'
@@ -33,6 +35,12 @@ interface DutyRolesPanelProps {
   destinadoName: string
   onDestinadoChange: (name: string) => void
   members: Member[]
+  /**
+   * PNK only: the AWS Master List member pool for the administrative
+   * Pangulong Mang-aawit and OIC pickers. When present, both dropdowns list
+   * active members from this pool instead of the PNK roster `members`.
+   */
+  officerMembers?: Member[]
   title?: string
   scrollClassName?: string
   /** Hide the built-in header, for callers that render their own toggle above it. */
@@ -79,6 +87,7 @@ export function DutyRolesPanel({
   destinadoName,
   onDestinadoChange,
   members,
+  officerMembers,
   title = 'Special Duties',
   scrollClassName = 'h-[460px]',
   hideHeader = false,
@@ -96,9 +105,10 @@ export function DutyRolesPanel({
   const allRoles = allDutyRoles()
   const oicRole = resolveOicDutyRole(allRoles)
 
+  const officerPool = officerMembers ?? members
   const activeMembers = useMemo(
     () =>
-      members
+      officerPool
         .filter((m) => m.isActive)
         .sort((a, b) =>
           `${a.lastName} ${a.firstName}`.localeCompare(
@@ -107,7 +117,7 @@ export function DutyRolesPanel({
             { sensitivity: 'base' },
           ),
         ),
-    [members],
+    [officerPool],
   )
 
   // Only members the Master List marks with the OIC rank can be picked,
@@ -116,61 +126,88 @@ export function DutyRolesPanel({
   // position still counts when no such role is configured.
   const oicCandidates = useMemo(
     () =>
-      activeMembers.filter((m) =>
-        oicRole
-          ? memberRankIds(m, allRoles).includes(oicRole.id)
-          : (m.positions ?? []).includes('oic'),
-      ),
-    [activeMembers, oicRole, allRoles],
+      officerMembers
+        ? activeMembers
+        : activeMembers.filter((m) =>
+            oicRole
+              ? memberRankIds(m, allRoles).includes(oicRole.id)
+              : (m.positions ?? []).includes('oic'),
+          ),
+    [activeMembers, officerMembers, oicRole, allRoles],
   )
 
   // A member can hold the legacy `oic` position without any OIC duty role being
-  // configured, so those members alone are enough to show the field.
-  const showOic = Boolean(oicRole) || oicCandidates.length > 0
+  // configured, so those members alone are enough to show the field. PNK always
+  // shows it because the AWS Master List pool is handed in.
+  const showOic =
+    Boolean(officerMembers) || Boolean(oicRole) || oicCandidates.length > 0
 
   // The OIC belongs to one schedule. A record saved before that scoping keeps
   // its single unscoped entry, which reads as the OIC everywhere until it is
   // edited (setting one drops that legacy entry).
-  const currentOic =
+  const currentOicFor = (roleId: string) =>
     (scheduleId
       ? dutyRoles.find(
-          (d) => d.dutyRoleId === OIC_DUTY_ROLE_ID && d.scheduleId === scheduleId,
+          (d) => d.dutyRoleId === roleId && d.scheduleId === scheduleId,
         )
       : undefined) ??
-    dutyRoles.find((d) => d.dutyRoleId === OIC_DUTY_ROLE_ID && !d.scheduleId)
-  const currentOicMember = currentOic
-    ? activeMembers.find((m) => m.id === currentOic.memberId)
-    : undefined
+    dutyRoles.find((d) => d.dutyRoleId === roleId && !d.scheduleId)
 
-  // Drops this schedule's OIC (and the legacy unscoped one) while leaving the
+  // Drops this schedule's slot (and the legacy unscoped one) while leaving the
   // other schedules' choices untouched.
-  const withoutCurrentOic = (roles: SuguanDutyRole[]) =>
+  const withoutCurrentOic = (roleId: string, roles: SuguanDutyRole[]) =>
     roles.filter(
       (d) =>
-        d.dutyRoleId !== OIC_DUTY_ROLE_ID ||
+        d.dutyRoleId !== roleId ||
         Boolean(d.scheduleId && d.scheduleId !== scheduleId),
     )
 
-  const setOic = (member: Member) =>
+  const handleOicChange = (roleId: string, value: string) => {
+    if (value === CLEAR_VALUE) {
+      onDutyRolesChange(withoutCurrentOic(roleId, dutyRoles))
+      return
+    }
+    const member = oicCandidates.find((m) => m.id === value)
+    if (!member) return
     onDutyRolesChange([
-      ...withoutCurrentOic(dutyRoles),
+      ...withoutCurrentOic(roleId, dutyRoles),
       {
-        dutyRoleId: OIC_DUTY_ROLE_ID,
+        dutyRoleId: roleId,
         memberId: member.id,
         memberName: `${member.firstName} ${member.lastName}`,
         ...(scheduleId ? { scheduleId } : {}),
       },
     ])
+  }
 
-  const clearOic = () => onDutyRolesChange(withoutCurrentOic(dutyRoles))
+  // PNK prints two OIC signature cells, so its panel offers a second picker.
+  const oicSlots = [
+    { roleId: OIC_DUTY_ROLE_ID, label: oicRole?.name ?? 'OIC' },
+    ...(officerMembers
+      ? [{ roleId: OIC_2_DUTY_ROLE_ID, label: 'OIC 2' }]
+      : []),
+  ]
 
-  const handleOicChange = (value: string) => {
+  // PNK only: the Pangulong Mang-aawit is a selectable dropdown drawn from the
+  // AWS Master List pool, stored under the same duty-role key the sheet reads.
+  const currentPm = dutyRoles.find((d) => d.dutyRoleId === PM_DUTY_ROLE_ID)
+  const withoutPm = (roles: SuguanDutyRole[]) =>
+    roles.filter((d) => d.dutyRoleId !== PM_DUTY_ROLE_ID)
+  const handlePmChange = (value: string) => {
     if (value === CLEAR_VALUE) {
-      clearOic()
+      onDutyRolesChange(withoutPm(dutyRoles))
       return
     }
-    const member = oicCandidates.find((m) => m.id === value)
-    if (member) setOic(member)
+    const member = activeMembers.find((m) => m.id === value)
+    if (!member) return
+    onDutyRolesChange([
+      ...withoutPm(dutyRoles),
+      {
+        dutyRoleId: PM_DUTY_ROLE_ID,
+        memberId: member.id,
+        memberName: `${member.firstName} ${member.lastName}`,
+      },
+    ])
   }
 
   return (
@@ -201,6 +238,43 @@ export function DutyRolesPanel({
               : 'flex flex-col gap-3 xl:gap-4 xl:p-4',
           )}
         >
+          {officerMembers && (
+            <div className="grid gap-1.5 rounded-2xl border border-border/60 bg-card p-3 shadow-[0_1px_2px_rgba(16,42,67,0.04)] xl:rounded-lg xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none">
+              <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                Pangulong Mang-aawit
+              </span>
+              <Select
+                value={currentPm?.memberId ?? ''}
+                onValueChange={handlePmChange}
+              >
+                <SelectTrigger
+                  className="h-9 w-full bg-background"
+                  aria-label="Pangulong Mang-aawit"
+                >
+                  <SelectValue placeholder="Select AWS member…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {currentPm && (
+                    <>
+                      <SelectItem value={CLEAR_VALUE}>
+                        Clear assignment
+                      </SelectItem>
+                      <SelectSeparator />
+                    </>
+                  )}
+                  {activeMembers.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.firstName} {m.lastName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">
+                Options come from the AWS Master List.
+              </p>
+            </div>
+          )}
+
           <div className="grid gap-1.5 rounded-2xl border border-border/60 bg-card p-3 shadow-[0_1px_2px_rgba(16,42,67,0.04)] xl:rounded-lg xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none">
             <label
               htmlFor={destinadoId}
@@ -227,66 +301,80 @@ export function DutyRolesPanel({
             </div>
           )}
 
-          {showOic && (
-            <div className="grid gap-1.5 rounded-2xl border border-border/60 bg-card p-3 shadow-[0_1px_2px_rgba(16,42,67,0.04)] xl:rounded-lg xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                  {oicRole?.name ?? 'OIC'}
-                </span>
-                <span className="min-w-0 truncate text-[0.625rem] font-medium tracking-wide text-muted-foreground/70">
-                  {scheduleLabel ?? oicRole?.abbreviation ?? 'OIC'}
-                </span>
-              </div>
-
-              {oicCandidates.length === 0 && !currentOic ? (
-                <div className="flex h-9 items-center rounded-lg border border-dashed border-border bg-muted/40 px-3 text-sm text-muted-foreground">
-                  No members hold the OIC ranking
-                </div>
-              ) : (
-                <Select
-                  value={currentOic?.memberId ?? ''}
-                  onValueChange={handleOicChange}
+          {showOic &&
+            oicSlots.map((slot) => {
+              const current = currentOicFor(slot.roleId)
+              const currentMember = current
+                ? activeMembers.find((m) => m.id === current.memberId)
+                : undefined
+              return (
+                <div
+                  key={slot.roleId}
+                  className="grid gap-1.5 rounded-2xl border border-border/60 bg-card p-3 shadow-[0_1px_2px_rgba(16,42,67,0.04)] xl:rounded-lg xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none"
                 >
-                  <SelectTrigger
-                    className="h-9 w-full bg-background"
-                    aria-label={
-                      scheduleLabel
-                        ? `${oicRole?.name ?? 'OIC'} for ${scheduleLabel}`
-                        : (oicRole?.name ?? 'OIC')
-                    }
-                  >
-                    <SelectValue placeholder="Select member…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {currentOic && (
-                      <>
-                        <SelectItem value={CLEAR_VALUE}>
-                          Clear assignment
-                        </SelectItem>
-                        <SelectSeparator />
-                      </>
-                    )}
-                    {oicCandidates.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.firstName} {m.lastName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                      {slot.label}
+                    </span>
+                    <span className="min-w-0 truncate text-[0.625rem] font-medium tracking-wide text-muted-foreground/70">
+                      {scheduleLabel ?? oicRole?.abbreviation ?? 'OIC'}
+                    </span>
+                  </div>
 
-              {currentOic && currentOicMember && (
-                <VoiceBadge
-                  name={getVoiceName(currentOicMember.voicePosition, voices)}
-                />
-              )}
+                  {oicCandidates.length === 0 && !current ? (
+                    <div className="flex h-9 items-center rounded-lg border border-dashed border-border bg-muted/40 px-3 text-sm text-muted-foreground">
+                      No members hold the OIC ranking
+                    </div>
+                  ) : (
+                    <Select
+                      value={current?.memberId ?? ''}
+                      onValueChange={(value) =>
+                        handleOicChange(slot.roleId, value)
+                      }
+                    >
+                      <SelectTrigger
+                        className="h-9 w-full bg-background"
+                        aria-label={
+                          scheduleLabel
+                            ? `${slot.label} for ${scheduleLabel}`
+                            : slot.label
+                        }
+                      >
+                        <SelectValue placeholder="Select member…" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {current && (
+                          <>
+                            <SelectItem value={CLEAR_VALUE}>
+                              Clear assignment
+                            </SelectItem>
+                            <SelectSeparator />
+                          </>
+                        )}
+                        {oicCandidates.map((m) => (
+                          <SelectItem key={m.id} value={m.id}>
+                            {m.firstName} {m.lastName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
 
-              <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                <UserCheck className="size-3 shrink-0" />
-                Only members marked with the OIC ranking on the Master List.
-              </p>
-            </div>
-          )}
+                  {current && currentMember && (
+                    <VoiceBadge
+                      name={getVoiceName(currentMember.voicePosition, voices)}
+                    />
+                  )}
+
+                  <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <UserCheck className="size-3 shrink-0" />
+                    {officerMembers
+                      ? 'Options come from the AWS Master List.'
+                      : 'Only members marked with the OIC ranking on the Master List.'}
+                  </p>
+                </div>
+              )
+            })}
         </div>
       </ScrollArea>
     </section>

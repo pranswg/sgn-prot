@@ -3,25 +3,20 @@ import type { Suguan, SuguanDocFormat } from '@/core/types/suguan'
 import {
   computePnkSuguanLayout,
   PNK_COLUMN_HEADERS,
-  PNK_META_FONT_SIZE_PT,
   PNK_ORGANIST_LABEL,
-  PNK_SECTION_FONT_SIZE_PT,
-  PNK_SIG_NAME_FONT_SIZE_PT,
-  PNK_SIG_ROLE_FONT_SIZE_PT,
   PNK_SIGNATURE_ROLES,
-  PNK_TITLE_FONT_SIZE_PT,
   pnkSignatureEntries,
   type PnkPageBlock,
+  type PnkScheduleSection,
   type PnkSheetLayout,
   type PnkSheetMember,
 } from '@/lib/pnkSuguanExport'
 import { cn } from '@/lib/utils'
 
 const BORDER = '#000000'
-const BAND_BG = '#F2F2F2'
 const PT_TO_PX = 96 / 72
 const PNK_FONT_STACK =
-  '"SuguanSheet", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, "Noto Sans", sans-serif'
+  '"Times New Roman", Times, "Liberation Serif", Georgia, serif'
 
 function headerLines(text: string): string[] {
   if (text === 'Lagda ng Pagtanggap') return ['Lagda ng', 'Pagtanggap']
@@ -30,53 +25,45 @@ function headerLines(text: string): string[] {
 
 interface PnkSuguanPageProps {
   layout: PnkSheetLayout
+  section: PnkScheduleSection
   blocks: PnkPageBlock[]
-  firstPage: boolean
   mmToPx: number
 }
 
 export function PnkSuguanPage({
   layout,
+  section,
   blocks,
-  firstPage,
   mmToPx,
 }: PnkSuguanPageProps) {
   const px = (mm: number) => mm * mmToPx
-  const cellBorder = `0.5px solid ${BORDER}`
+  const cellBorder = `0.8px solid ${BORDER}`
   const namePx = layout.nameFontSizePt * PT_TO_PX
+  const numberPx = layout.numberFontSizePt * PT_TO_PX
+  const titlePx = layout.titleFontSizePt * PT_TO_PX
+  const subtitlePx = layout.subtitleFontSizePt * PT_TO_PX
+  const metaPx = layout.metaFontSizePt * PT_TO_PX
+  const headerPx = layout.headerFontSizePt * PT_TO_PX
+  const groupHeaderPx = layout.headerGroupFontSizePt * PT_TO_PX
   const hasSignature = blocks.some((block) => block.kind === 'sig-grid')
-  const entries = pnkSignatureEntries(layout.signatures)
+  const entries = pnkSignatureEntries(section.signatures)
 
   const renderBlock = (block: PnkPageBlock) => {
     switch (block.kind) {
       case 'section-label':
-        return (
-          <tr key={`label-${block.sectionIndex}`}>
-            <td
-              colSpan={6}
-              className="text-center font-bold text-black"
-              style={{
-                height: px(layout.sectionLabelRowH),
-                fontSize: PNK_SECTION_FONT_SIZE_PT * PT_TO_PX,
-                background: BAND_BG,
-                border: cellBorder,
-                lineHeight: 1,
-              }}
-            >
-              {layout.sections[block.sectionIndex].label}
-            </td>
-          </tr>
-        )
+        return null
       case 'roster-row': {
-        const row = layout.sections[block.sectionIndex].rows[block.rowIndex]
+        const row = section.rows[block.rowIndex]
         return (
-          <tr key={`row-${block.sectionIndex}-${block.rowIndex}`}>
+          <tr key={`row-${block.rowIndex}`}>
             <td
               className="text-center font-bold text-black"
               style={{
                 height: px(layout.bodyRowH),
-                fontSize: 10 * PT_TO_PX,
+                fontSize: numberPx,
+                lineHeight: 1,
                 border: cellBorder,
+                padding: '0 2px',
               }}
             >
               {row.girlsNo ?? ''}
@@ -86,8 +73,10 @@ export function PnkSuguanPage({
               style={{
                 height: px(layout.bodyRowH),
                 fontSize: namePx,
+                lineHeight: 1,
                 border: cellBorder,
-                paddingLeft: 3,
+                paddingLeft: px(2),
+                paddingRight: px(1),
               }}
             >
               {row.girlsName}
@@ -97,8 +86,10 @@ export function PnkSuguanPage({
               className="text-center font-bold text-black"
               style={{
                 height: px(layout.bodyRowH),
-                fontSize: 10 * PT_TO_PX,
+                fontSize: numberPx,
+                lineHeight: 1,
                 border: cellBorder,
+                padding: '0 2px',
               }}
             >
               {row.boysNo ?? ''}
@@ -108,8 +99,10 @@ export function PnkSuguanPage({
               style={{
                 height: px(layout.bodyRowH),
                 fontSize: namePx,
+                lineHeight: 1,
                 border: cellBorder,
-                paddingLeft: 3,
+                paddingLeft: px(2),
+                paddingRight: px(1),
               }}
             >
               {row.boysName}
@@ -121,30 +114,34 @@ export function PnkSuguanPage({
       case 'organist-label':
         return (
           <tr key="organist-label">
+            <td style={{ height: px(layout.sectionLabelRowH), border: cellBorder }} />
             <td
-              colSpan={6}
-              className="text-center font-bold text-black"
+              className="text-left font-bold text-black"
               style={{
                 height: px(layout.sectionLabelRowH),
-                fontSize: PNK_SECTION_FONT_SIZE_PT * PT_TO_PX,
-                background: BAND_BG,
+                fontSize: headerPx,
                 border: cellBorder,
+                paddingLeft: px(2),
                 lineHeight: 1,
               }}
             >
               {PNK_ORGANIST_LABEL}
             </td>
+            <td style={{ height: px(layout.sectionLabelRowH), border: cellBorder }} />
+            <td style={{ height: px(layout.sectionLabelRowH), border: cellBorder }} />
+            <td style={{ height: px(layout.sectionLabelRowH), border: cellBorder }} />
+            <td style={{ height: px(layout.sectionLabelRowH), border: cellBorder }} />
           </tr>
         )
       case 'organist-row': {
-        const row = layout.organistRows[block.rowIndex]
+        const row = section.organistRows[block.rowIndex]
         return (
           <tr key={`organist-${block.rowIndex}`}>
             <td
               className="text-center font-bold text-black"
               style={{
                 height: px(layout.bodyRowH),
-                fontSize: 10 * PT_TO_PX,
+                fontSize: numberPx,
                 border: cellBorder,
               }}
             >
@@ -156,7 +153,7 @@ export function PnkSuguanPage({
                 height: px(layout.bodyRowH),
                 fontSize: namePx,
                 border: cellBorder,
-                paddingLeft: 3,
+                paddingLeft: px(2),
               }}
             >
               {row.name}
@@ -196,32 +193,39 @@ export function PnkSuguanPage({
           paddingRight: px(layout.margins.right),
         }}
       >
-        {firstPage && (
-          <>
-            <div
-              className="flex shrink-0 items-center justify-center text-center font-bold"
-              style={{
-                height: px(layout.titleRowH),
-                fontSize: PNK_TITLE_FONT_SIZE_PT * PT_TO_PX,
-                lineHeight: 1.2,
-              }}
-            >
-              {layout.title}
-            </div>
-            <div
-              className="flex shrink-0 items-center justify-center whitespace-nowrap text-center"
-              style={{
-                height: px(layout.metaRowH),
-                fontSize: PNK_META_FONT_SIZE_PT * PT_TO_PX,
-                lineHeight: 1.2,
-              }}
-            >
-              {layout.metaLine}
-            </div>
-          </>
-        )}
+        <div
+          className="flex shrink-0 flex-col items-center justify-center text-center"
+          style={{
+            height: px(layout.titleRowH),
+            lineHeight: 1.15,
+          }}
+        >
+          <div style={{ fontSize: titlePx, fontWeight: 700 }}>{layout.brand}</div>
+          <div style={{ fontSize: subtitlePx, fontStyle: 'italic' }}>
+            {layout.subtitle}
+          </div>
+        </div>
+        <div
+          className="flex shrink-0 items-center justify-center whitespace-pre text-center"
+          style={{
+            height: px(layout.metaRowH),
+            marginTop: px(layout.metaBeforeGap),
+            marginBottom: px(layout.metaAfterGap),
+            fontSize: metaPx,
+            lineHeight: 1,
+          }}
+        >
+          <span>PETSA : </span>
+          <span style={{ color: layout.dateRed, fontWeight: 700 }}>
+            {section.dateLabel || '—'}
+          </span>
+          <span> - </span>
+          <span style={{ fontWeight: 700 }}>{section.dayLabel}</span>
+          {section.timeLabel ? <span>{` ${section.timeLabel}`}</span> : null}
+        </div>
+
         <table
-          className="w-full border-collapse"
+          className="w-full shrink-0 border-collapse"
           style={{ tableLayout: 'fixed', borderCollapse: 'collapse' }}
         >
           <colgroup>
@@ -229,48 +233,66 @@ export function PnkSuguanPage({
               <col key={i} style={{ width: px(width) }} />
             ))}
           </colgroup>
-          <thead>
+          <tbody>
             <tr>
-              {PNK_COLUMN_HEADERS.map((header, i) => (
-                <th
-                  key={i}
-                  className="text-center font-bold text-black"
-                  style={{
-                    height: px(layout.headerRowH),
-                    fontSize: 10 * PT_TO_PX,
-                    background: BAND_BG,
-                    border: cellBorder,
-                    lineHeight: 1.15,
-                  }}
-                >
-                  {headerLines(header).map((line, lineIndex) => (
-                    <span key={lineIndex}>
-                      {lineIndex > 0 && <br />}
-                      {line}
-                    </span>
-                  ))}
-                </th>
-              ))}
+              {PNK_COLUMN_HEADERS.map((header, i) => {
+                const isGroup = header === 'Girls' || header === 'Boys'
+                return (
+                  <th
+                    key={i}
+                    className="text-center font-bold text-black"
+                    style={{
+                      height: px(layout.headerRowH),
+                      fontSize: isGroup ? groupHeaderPx : headerPx,
+                      background: layout.headerFill,
+                      border: cellBorder,
+                      lineHeight: 1.1,
+                      padding: 0,
+                    }}
+                  >
+                    {headerLines(header).map((line, lineIndex) => (
+                      <span key={lineIndex}>
+                        {lineIndex > 0 && <br />}
+                        {line}
+                      </span>
+                    ))}
+                  </th>
+                )
+              })}
             </tr>
-          </thead>
-          <tbody>{blocks.map(renderBlock)}</tbody>
+            {blocks.map(renderBlock)}
+          </tbody>
         </table>
+
         {hasSignature && (
           <>
             <div style={{ height: px(layout.sig.gapMm), flexShrink: 0 }} />
-            {[0, 2].map((left) => (
+            {[0, 2].map((left, rowIndex) => (
               <div key={left} className="shrink-0">
-                <div className="flex w-full" style={{ height: px(layout.sig.nameRowMm) }}>
+                <div
+                  className="flex w-full"
+                  style={{ height: px(layout.sig.nameRowMm) }}
+                >
                   {[entries[left], entries[left + 1]].map((name, c) => (
                     <div
                       key={c}
-                      className="flex flex-1 items-center justify-center overflow-hidden whitespace-nowrap font-bold"
+                      className="flex flex-1 items-end justify-center overflow-hidden whitespace-nowrap font-bold"
                       style={{
-                        fontSize: PNK_SIG_NAME_FONT_SIZE_PT * PT_TO_PX,
-                        lineHeight: 1.2,
+                        fontSize: layout.sigNameFontSizePt * PT_TO_PX,
+                        lineHeight: 1,
                       }}
                     >
-                      {name}
+                      {name ? (
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            borderBottom: `1.5px solid ${BORDER}`,
+                            paddingBottom: 1,
+                          }}
+                        >
+                          {name}
+                        </span>
+                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -282,10 +304,10 @@ export function PnkSuguanPage({
                     (role, c) => (
                       <div
                         key={c}
-                        className="flex flex-1 justify-center"
+                        className="flex flex-1 items-start justify-center"
                         style={{
-                          fontSize: PNK_SIG_ROLE_FONT_SIZE_PT * PT_TO_PX,
-                          lineHeight: 1.2,
+                          fontSize: layout.sigRoleFontSizePt * PT_TO_PX,
+                          lineHeight: 1,
                         }}
                       >
                         {role}
@@ -293,6 +315,9 @@ export function PnkSuguanPage({
                     ),
                   )}
                 </div>
+                {rowIndex === 0 && (
+                  <div style={{ height: px(layout.sig.rowGapMm), flexShrink: 0 }} />
+                )}
               </div>
             ))}
           </>
@@ -344,8 +369,8 @@ export function PnkSuguanPreview({
             >
               <PnkSuguanPage
                 layout={layout}
+                section={layout.sections[layout.pageSections[pageIdx] ?? 0]}
                 blocks={blocks}
-                firstPage={pageIdx === 0}
                 mmToPx={mmToPx}
               />
             </div>

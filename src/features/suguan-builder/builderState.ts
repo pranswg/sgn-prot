@@ -14,7 +14,11 @@ import type {
 } from '@/core/types/suguan'
 import type { Choir } from '@/core/types/member'
 import { defaultCapacities } from '@/core/constants/serviceTypes'
-import { OIC_DUTY_ROLE_ID } from '@/core/constants/dutyRoles'
+import {
+  OIC_2_DUTY_ROLE_ID,
+  OIC_DUTY_ROLE_ID,
+  PM_DUTY_ROLE_ID,
+} from '@/core/constants/dutyRoles'
 import { firstDateKey, isDateKey } from '@/lib/phDate'
 import { worshipWeekSchedules } from '@/lib/suguanDates'
 import { useSettingsStore } from '@/store/settingsStore'
@@ -218,10 +222,13 @@ export function weekScheduleSections(
  * sheet printed " - OIC"), falling back to the first schedule so the choice is
  * still visible when they served none.
  */
-function expandOicDutyRoles(suguan: Suguan): SuguanDutyRole[] {
+function expandOicDutyRoles(
+  suguan: Suguan,
+  dutyRoleId = OIC_DUTY_ROLE_ID,
+): SuguanDutyRole[] {
   const schedules = suguan.schedules ?? []
   return (suguan.dutyRoles ?? [])
-    .filter((d) => d.dutyRoleId === OIC_DUTY_ROLE_ID)
+    .filter((d) => d.dutyRoleId === dutyRoleId)
     .flatMap((role) => {
       if (role.scheduleId || schedules.length === 0) return [{ ...role }]
       const served = schedules.filter((section) =>
@@ -261,7 +268,17 @@ export function createDraftFromSuguan(
     // belong to the Organist Suguan, and Pangulong/Kalihim are read from the
     // Master List. Keeping only the OIC slot also clears the legacy organist
     // roles older saved records may carry.
-    dutyRoles: expandOicDutyRoles(suguan),
+    dutyRoles: [
+      ...expandOicDutyRoles(suguan),
+      ...expandOicDutyRoles(suguan, OIC_2_DUTY_ROLE_ID),
+      // PNK selects the Pangulong Mang-aawit from the AWS Master List and stores
+      // it under this key; keep the selection when the record is reopened.
+      ...(suguan.choir === 'pnk'
+        ? (suguan.dutyRoles ?? []).filter(
+            (d) => d.dutyRoleId === PM_DUTY_ROLE_ID,
+          )
+        : []),
+    ],
     writeInRows: suguan.writeInRows ?? 0,
     destinadoName: suguan.destinadoName ?? '',
     choir: suguan.choir === 'pnk' ? 'pnk' : undefined,

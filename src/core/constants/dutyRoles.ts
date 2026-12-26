@@ -25,6 +25,12 @@ export function findDutyRoleByName<T extends { name: string }>(
  */
 export const OIC_DUTY_ROLE_ID = 'oic'
 
+/** The second PNK OIC slot; printed in the top-right OIC signature cell. */
+export const OIC_2_DUTY_ROLE_ID = 'oic-2'
+
+/** The legacy/configured key a Pangulong Mang-aawit selection stores under. */
+export const PM_DUTY_ROLE_ID = 'pangulong-mang-aawit'
+
 /** Name a configured role must carry to be treated as the OIC ranking. */
 export const OIC_DUTY_ROLE_NAME = 'OIC'
 

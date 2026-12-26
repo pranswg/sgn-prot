@@ -1,12 +1,13 @@
+import type { FileChild } from 'docx'
 import type { Suguan, SuguanDocFormat } from '@/core/types/suguan'
 import {
   computePnkSuguanLayout,
   PNK_COLUMN_HEADERS,
   PNK_ORGANIST_LABEL,
   PNK_SIGNATURE_ROLES,
-  PNK_TITLE_FONT_SIZE_PT,
   pnkSignatureEntries,
-  PT_TO_MM,
+  type PnkPageBlock,
+  type PnkScheduleSection,
   type PnkSheetMember,
 } from '@/lib/pnkSuguanExport'
 
@@ -28,6 +29,7 @@ export async function createPnkSuguanDocxBlob(
     TableLayoutType,
     TableRow,
     TextRun,
+    UnderlineType,
     VerticalAlign,
     WidthType,
   } = await import('docx')
@@ -46,12 +48,16 @@ export async function createPnkSuguanDocxBlob(
     insideVertical: border,
   }
   const borderNone = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
+  const headerFill = layout.headerFill.replace('#', '')
+  const dateRed = layout.dateRed.replace('#', '')
+  const FONT = 'Times New Roman'
 
   const makeCell = (
     text: string,
     width: number,
     options: {
       bold?: boolean
+      italic?: boolean
       fill?: string
       align?: (typeof AlignmentType)[keyof typeof AlignmentType]
       size?: number
@@ -62,150 +68,343 @@ export async function createPnkSuguanDocxBlob(
       width: { size: width, type: WidthType.DXA },
       columnSpan: options.columnSpan,
       verticalAlign: VerticalAlign.CENTER,
-      margins: { top: 40, bottom: 40, left: 70, right: 70 },
+      margins: { top: 30, bottom: 30, left: 60, right: 60 },
       shading: options.fill
         ? { type: ShadingType.CLEAR, fill: options.fill }
         : undefined,
+      borders,
       children: text.split('\n').map(
         (line) =>
           new Paragraph({
             alignment: options.align ?? AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: line,
-                bold: options.bold,
-                size: options.size ?? 20,
-              }),
-            ],
+            spacing: { before: 0, after: 0 },
+            children: line
+              ? [
+                  new TextRun({
+                    text: line,
+                    font: FONT,
+                    bold: options.bold,
+                    italics: options.italic,
+                    size: options.size ?? Math.round(layout.headerFontSizePt * 2),
+                  }),
+                ]
+              : [],
           }),
       ),
     })
 
-  const header = new TableRow({
-    tableHeader: true,
-    children: PNK_COLUMN_HEADERS.map((text, i) =>
-      makeCell(text.replace('Lagda ng Pagtanggap', 'Lagda ng\nPagtanggap'), columnWidths[i], {
-        bold: true,
-        fill: 'F2F2F2',
-        size: 20,
-      }),
-    ),
-  })
+  const headerCellSize = Math.round(layout.headerFontSizePt * 2)
+  const groupHeaderSize = Math.round(layout.headerGroupFontSizePt * 2)
+  const numberCellSize = Math.round(layout.numberFontSizePt * 2)
+  const nameCellSize = Math.round(layout.nameFontSizePt * 2)
+  const metaSize = Math.round(layout.metaFontSizePt * 2)
+  const titleSize = Math.round(layout.titleFontSizePt * 2)
+  const subtitleSize = Math.round(layout.subtitleFontSizePt * 2)
+  const sigNameSize = Math.round(layout.sigNameFontSizePt * 2)
+  const sigRoleSize = Math.round(layout.sigRoleFontSizePt * 2)
 
-  const rows = [header]
-  const spanWidth = columnWidths.reduce((a, b) => a + b, 0)
-  for (const section of layout.sections) {
-    rows.push(
-      new TableRow({
+  const makePage = (
+    blocks: PnkPageBlock[],
+    section: PnkScheduleSection,
+    pageIndex: number,
+  ): FileChild[] => {
+    const children: FileChild[] = [
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        pageBreakBefore: pageIndex > 0,
+        spacing: { before: 0, after: 0 },
         children: [
-          makeCell(section.label, spanWidth, {
+          new TextRun({
+            text: layout.brand,
+            font: FONT,
             bold: true,
-            fill: 'F2F2F2',
-            size: 20,
-            columnSpan: 6,
+            size: titleSize,
           }),
         ],
       }),
-    )
-    for (const row of section.rows) {
-      rows.push(
-        new TableRow({
-          children: [
-            makeCell(row.girlsNo != null ? String(row.girlsNo) : '', columnWidths[0], {
-              bold: true,
-              size: 20,
-            }),
-            makeCell(row.girlsName, columnWidths[1], {
-              align: AlignmentType.LEFT,
-              size: Math.round(layout.nameFontSizePt * 2),
-            }),
-            makeCell('', columnWidths[2]),
-            makeCell(row.boysNo != null ? String(row.boysNo) : '', columnWidths[3], {
-              bold: true,
-              size: 20,
-            }),
-            makeCell(row.boysName, columnWidths[4], {
-              align: AlignmentType.LEFT,
-              size: Math.round(layout.nameFontSizePt * 2),
-            }),
-            makeCell('', columnWidths[5]),
-          ],
-        }),
-      )
-    }
-  }
-
-  if (layout.organistRows.length > 0) {
-    rows.push(
-      new TableRow({
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 0, after: 0 },
         children: [
-          makeCell(PNK_ORGANIST_LABEL, spanWidth, {
-            bold: true,
-            fill: 'F2F2F2',
-            size: 20,
-            columnSpan: 6,
+          new TextRun({
+            text: layout.subtitle,
+            font: FONT,
+            italics: true,
+            size: subtitleSize,
           }),
         ],
       }),
-    )
-    for (const row of layout.organistRows) {
-      rows.push(
-        new TableRow({
-          children: [
-            makeCell(String(row.no), columnWidths[0], { bold: true, size: 20 }),
-            makeCell(row.name, columnWidths[1], {
-              align: AlignmentType.LEFT,
-              size: Math.round(layout.nameFontSizePt * 2),
-            }),
-            makeCell('', columnWidths[2]),
-            makeCell('', columnWidths[3]),
-            makeCell('', columnWidths[4]),
-            makeCell('', columnWidths[5]),
-          ],
-        }),
-      )
-    }
-  }
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: {
+          before: toTwips(layout.metaBeforeGap),
+          after: toTwips(layout.metaAfterGap),
+        },
+        children: [
+          new TextRun({
+            text: 'PETSA : ',
+            font: FONT,
+            size: metaSize,
+          }),
+          new TextRun({
+            text: section.dateLabel || '—',
+            font: FONT,
+            bold: true,
+            color: dateRed,
+            size: metaSize,
+          }),
+          new TextRun({
+            text: ' - ',
+            font: FONT,
+            size: metaSize,
+          }),
+          new TextRun({
+            text: section.dayLabel,
+            font: FONT,
+            bold: true,
+            size: metaSize,
+          }),
+          ...(section.timeLabel
+            ? [
+                new TextRun({
+                  text: ` ${section.timeLabel}`,
+                  font: FONT,
+                  size: metaSize,
+                }),
+              ]
+            : []),
+        ],
+      }),
+    ]
 
-  const entries = pnkSignatureEntries(layout.signatures)
-  const halfWidth = Math.floor(totalWidthTwips / 2)
-  const sigCell = (text: string, bold: boolean, size: number) =>
-    new TableCell({
-      width: { size: halfWidth, type: WidthType.DXA },
-      children: [
+    const rows: InstanceType<typeof TableRow>[] = [
+      new TableRow({
+        tableHeader: true,
+        cantSplit: true,
+        height: { value: toTwips(layout.headerRowH), rule: 'atLeast' },
+        children: PNK_COLUMN_HEADERS.map((text, i) => {
+          const isGroup = text === 'Girls' || text === 'Boys'
+          return makeCell(
+            text.replace('Lagda ng Pagtanggap', 'Lagda ng\nPagtanggap'),
+            columnWidths[i],
+            {
+              bold: true,
+              fill: headerFill,
+              size: isGroup ? groupHeaderSize : headerCellSize,
+              align: AlignmentType.CENTER,
+            },
+          )
+        }),
+      }),
+    ]
+
+    let hasSignature = false
+    for (const block of blocks) {
+      switch (block.kind) {
+        case 'section-label':
+          break
+        case 'roster-row': {
+          const row = section.rows[block.rowIndex]
+          rows.push(
+            new TableRow({
+              cantSplit: true,
+              height: { value: toTwips(layout.bodyRowH), rule: 'atLeast' },
+              children: [
+                makeCell(
+                  row.girlsNo != null ? String(row.girlsNo) : '',
+                  columnWidths[0],
+                  { bold: true, size: numberCellSize },
+                ),
+                makeCell(row.girlsName, columnWidths[1], {
+                  align: AlignmentType.LEFT,
+                  size: nameCellSize,
+                }),
+                makeCell('', columnWidths[2]),
+                makeCell(
+                  row.boysNo != null ? String(row.boysNo) : '',
+                  columnWidths[3],
+                  { bold: true, size: numberCellSize },
+                ),
+                makeCell(row.boysName, columnWidths[4], {
+                  align: AlignmentType.LEFT,
+                  size: nameCellSize,
+                }),
+                makeCell('', columnWidths[5]),
+              ],
+            }),
+          )
+          break
+        }
+        case 'organist-label':
+          rows.push(
+            new TableRow({
+              cantSplit: true,
+              height: {
+                value: toTwips(layout.sectionLabelRowH),
+                rule: 'atLeast',
+              },
+              children: [
+                makeCell('', columnWidths[0]),
+                makeCell(PNK_ORGANIST_LABEL, columnWidths[1], {
+                  bold: true,
+                  align: AlignmentType.LEFT,
+                  size: headerCellSize,
+                }),
+                makeCell('', columnWidths[2]),
+                makeCell('', columnWidths[3]),
+                makeCell('', columnWidths[4]),
+                makeCell('', columnWidths[5]),
+              ],
+            }),
+          )
+          break
+        case 'organist-row': {
+          const row = section.organistRows[block.rowIndex]
+          rows.push(
+            new TableRow({
+              cantSplit: true,
+              height: { value: toTwips(layout.bodyRowH), rule: 'atLeast' },
+              children: [
+                makeCell(String(row.no), columnWidths[0], {
+                  bold: true,
+                  size: numberCellSize,
+                }),
+                makeCell(row.name, columnWidths[1], {
+                  align: AlignmentType.LEFT,
+                  size: nameCellSize,
+                }),
+                makeCell('', columnWidths[2]),
+                makeCell('', columnWidths[3]),
+                makeCell('', columnWidths[4]),
+                makeCell('', columnWidths[5]),
+              ],
+            }),
+          )
+          break
+        }
+        case 'sig-grid':
+          hasSignature = true
+          break
+        case 'sig-gap':
+          break
+        default: {
+          const unreachable: never = block
+          throw new Error(
+            `Unhandled PNK sheet block: ${JSON.stringify(unreachable)}`,
+          )
+        }
+      }
+    }
+
+    children.push(
+      new Table({
+        width: { size: totalWidthTwips, type: WidthType.DXA },
+        columnWidths,
+        layout: TableLayoutType.FIXED,
+        borders,
+        rows,
+      }),
+    )
+
+    if (hasSignature) {
+      const entries = pnkSignatureEntries(section.signatures)
+      const halfWidth = Math.floor(totalWidthTwips / 2)
+      const signatureCell = (
+        name: string,
+        role: string,
+        isLastRow: boolean,
+      ) =>
+        new TableCell({
+          width: { size: halfWidth, type: WidthType.DXA },
+          verticalAlign: VerticalAlign.TOP,
+          margins: { top: 0, bottom: 0, left: 60, right: 60 },
+          borders: {
+            top: borderNone,
+            bottom: borderNone,
+            left: borderNone,
+            right: borderNone,
+          },
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 0, after: 20 },
+              children: name
+                ? [
+                    new TextRun({
+                      text: name,
+                      font: FONT,
+                      bold: true,
+                      underline: { type: UnderlineType.SINGLE },
+                      size: sigNameSize,
+                    }),
+                  ]
+                : [],
+            }),
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: {
+                before: 0,
+                after: isLastRow ? 0 : toTwips(layout.sig.rowGapMm),
+              },
+              children: role
+                ? [
+                    new TextRun({
+                      text: role,
+                      font: FONT,
+                      size: sigRoleSize,
+                    }),
+                  ]
+                : [],
+            }),
+          ],
+        })
+      const signatureTable = new Table({
+        width: { size: totalWidthTwips, type: WidthType.DXA },
+        columnWidths: [halfWidth, Math.ceil(totalWidthTwips / 2)],
+        layout: TableLayoutType.FIXED,
+        borders: {
+          top: borderNone,
+          bottom: borderNone,
+          left: borderNone,
+          right: borderNone,
+          insideHorizontal: borderNone,
+          insideVertical: borderNone,
+        },
+        rows: [0, 2].map(
+          (left, rowIndex) =>
+            new TableRow({
+              cantSplit: true,
+              children: [
+                signatureCell(
+                  entries[left],
+                  PNK_SIGNATURE_ROLES[left] ?? '',
+                  rowIndex === 1,
+                ),
+                signatureCell(
+                  entries[left + 1] ?? '',
+                  PNK_SIGNATURE_ROLES[left + 1] ?? '',
+                  rowIndex === 1,
+                ),
+              ],
+            }),
+        ),
+      })
+      children.push(
         new Paragraph({
-          alignment: AlignmentType.CENTER,
-          spacing: { before: 120, after: 60 },
-          children: [new TextRun({ text, bold, size })],
+          text: '',
+          spacing: { before: 0, after: toTwips(layout.sig.gapMm) },
         }),
-      ],
-    })
-  const signatureTable = new Table({
-    width: { size: totalWidthTwips, type: WidthType.DXA },
-    columnWidths: [halfWidth, Math.ceil(totalWidthTwips / 2)],
-    layout: TableLayoutType.FIXED,
-    borders: {
-      top: borderNone,
-      bottom: borderNone,
-      left: borderNone,
-      right: borderNone,
-      insideHorizontal: borderNone,
-      insideVertical: borderNone,
-    },
-    rows: [0, 2].flatMap((left) => [
-      new TableRow({
-        children: [
-          sigCell(entries[left], true, 22),
-          sigCell(entries[left + 1], true, 22),
-        ],
-      }),
-      new TableRow({
-        children: [
-          sigCell(PNK_SIGNATURE_ROLES[left], false, 18),
-          sigCell(PNK_SIGNATURE_ROLES[left + 1], false, 18),
-        ],
-      }),
-    ]),
+        signatureTable,
+      )
+    }
+
+    return children
+  }
+
+  const children: FileChild[] = []
+  layout.pages.forEach((blocks, pageIndex) => {
+    const section = layout.sections[layout.pageSections[pageIndex] ?? 0]
+    children.push(...makePage(blocks, section, pageIndex))
   })
 
   const doc = new Document({
@@ -229,33 +428,7 @@ export async function createPnkSuguanDocxBlob(
             },
           },
         },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { after: 60 },
-            children: [
-              new TextRun({
-                text: layout.title,
-                bold: true,
-                size: PNK_TITLE_FONT_SIZE_PT * 2,
-              }),
-            ],
-          }),
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { after: 120 },
-            children: [new TextRun({ text: layout.metaLine, size: 20 })],
-          }),
-          new Table({
-            width: { size: totalWidthTwips, type: WidthType.DXA },
-            columnWidths,
-            layout: TableLayoutType.FIXED,
-            borders,
-            rows,
-          }),
-          new Paragraph({ text: '', spacing: { after: Math.round(layout.sig.gapMm / PT_TO_MM * 20) } }),
-          signatureTable,
-        ],
+        children,
       },
     ],
   })

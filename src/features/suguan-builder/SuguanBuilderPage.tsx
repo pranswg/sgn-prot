@@ -20,6 +20,7 @@ import { useSuguanStore } from '@/store/suguanStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useMemberStore } from '@/store/memberStore'
 import { membersOf, pnkVoiceOptions } from '@/lib/choirs'
+import { pnkOfficerCandidates } from '@/lib/pnkSuguanExport'
 import { isPnkSuguan } from '@/lib/suguanUtils'
 import type { Choir } from '@/core/types/member'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -76,6 +77,12 @@ export function SuguanBuilderPage({
   // Each builder books its own sealed choir: the AWS builder never sees a PNK
   // member and the PNK builder never sees an AWS one.
   const members = useMemo(() => membersOf(allMembers, choir), [allMembers, choir])
+  // PNK prints administrative officers and organists from the AWS Master List,
+  // while its attendance roster stays PNK-only.
+  const officerMembers = useMemo(
+    () => (isPnk ? pnkOfficerCandidates(allMembers) : undefined),
+    [allMembers, isPnk],
+  )
   const builderName = isPnk ? 'PNK Choir Suguan' : 'Choir Suguan'
   const builderSuguanList = useMemo(
     () =>
@@ -430,6 +437,7 @@ pagsasanayDate: draft.pagsasanayDate || undefined,
             draft={draft}
             patch={patch}
             members={members}
+            officerMembers={officerMembers}
             choir={choir}
             editingId={editingId}
             organista={
@@ -437,7 +445,7 @@ pagsasanayDate: draft.pagsasanayDate || undefined,
                 ? {
                     schedules: draft.schedules,
                     assignments: draft.organistaAssignments,
-                    members,
+                    members: officerMembers ?? members,
                     canAssign: can('assign-members'),
                     onChange: (organistaAssignments) =>
                       patch({ organistaAssignments }),

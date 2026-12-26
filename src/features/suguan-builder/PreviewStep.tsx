@@ -41,6 +41,10 @@ export function PreviewStep({
 }: PreviewStepProps) {
   const allMembers = useMemberStore((s) => s.members)
   const members = useMemo(() => membersOf(allMembers, choir), [allMembers, choir])
+  // PNK prints its administrative officers and organists from AWS records, so
+  // the sheet resolves members against the whole list; the PNK roster itself is
+  // still built only from the PNK member ids on each assignment.
+  const sheetMembers = choir === 'pnk' ? allMembers : members
   const allVoices = useSettingsStore((s) => s.allVoices)
   const allServiceTypes = useSettingsStore((s) => s.allServiceTypes)
   const voices = useMemo(() => {
@@ -66,7 +70,7 @@ export function PreviewStep({
 const runExcelExport = async (exportFileName: string) => {
     setExporting('excel')
     try {
-      await exportSuguanExcel(preview, members, draft.docFormat, exportFileName)
+      await exportSuguanExcel(preview, sheetMembers, draft.docFormat, exportFileName)
       toast.success('SUGUAN sheet exported as Excel.')
     } catch (err) {
       console.error(err)
@@ -79,7 +83,7 @@ const runExcelExport = async (exportFileName: string) => {
   const runPdfExport = async (exportFileName: string) => {
     setExporting('pdf')
     try {
-      await exportSuguanPdf(preview, members, draft.docFormat, undefined, 'download', exportFileName)
+      await exportSuguanPdf(preview, sheetMembers, draft.docFormat, undefined, 'download', exportFileName)
       toast.success('SUGUAN sheet exported as PDF.')
     } catch (err) {
       console.error(err)
@@ -116,7 +120,7 @@ const runExcelExport = async (exportFileName: string) => {
       try {
         const blob = await exportSuguanPdf(
           preview,
-          members,
+          sheetMembers,
           draft.docFormat,
           undefined,
           'preview',
@@ -138,7 +142,7 @@ const runExcelExport = async (exportFileName: string) => {
   const runDocxExport = async (exportFileName: string) => {
     setExporting('docx')
     try {
-      await exportSuguanDocx(preview, members, draft.docFormat, exportFileName)
+      await exportSuguanDocx(preview, sheetMembers, draft.docFormat, exportFileName)
       toast.success('SUGUAN sheet exported as Word.')
     } catch (err) {
       console.error(err)
@@ -324,7 +328,7 @@ const runExcelExport = async (exportFileName: string) => {
         </div>
         <SuguanSheetPreview
           suguan={preview}
-          members={members}
+          members={sheetMembers}
           docFormat={draft.docFormat}
         />
       </section>

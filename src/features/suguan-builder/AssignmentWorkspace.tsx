@@ -87,6 +87,11 @@ interface AssignmentWorkspaceProps {
    */
   members: Member[]
   /**
+   * PNK only: the AWS Master List member pool for the Pangulong Mang-aawit and
+   * OIC pickers. The roster stays the sealed PNK `members` list.
+   */
+  officerMembers?: Member[]
+  /**
    * The choir this builder serves. The PNK Choir Suguan prints Girls and Boys
    * side by side, so its pool keeps both genders and offers only the PNK
    * voices. Absent means AWS.
@@ -300,6 +305,7 @@ export function AssignmentWorkspace({
   draft,
   patch,
   members,
+  officerMembers,
   choir = 'aws',
   editingId,
   conflictIds,
@@ -998,6 +1004,7 @@ export function AssignmentWorkspace({
         destinadoName={draft.destinadoName}
         onDestinadoChange={(destinadoName) => patch({ destinadoName })}
         members={members}
+        officerMembers={officerMembers}
         scheduleId={section?.id}
         scheduleLabel={section?.scheduleLabel}
         organista={
@@ -1713,6 +1720,7 @@ export function AssignmentWorkspace({
             destinadoName={draft.destinadoName}
             onDestinadoChange={(destinadoName) => patch({ destinadoName })}
             members={members}
+            officerMembers={officerMembers}
             scheduleId={section?.id}
             scheduleLabel={section?.scheduleLabel}
             scrollClassName="h-full flex-1 min-h-0"

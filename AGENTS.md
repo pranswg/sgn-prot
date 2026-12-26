@@ -464,16 +464,35 @@ counts, pickers and the Members History archive all read one pool at a time.
   and the `DutyRolesPanel` organista picker appears (organist rows, not the AWS
   sheet's voice table). The sheet itself is isolated in `src/lib/pnkSuguanExport.ts`
   (`computePnkSuguanLayout`, `buildPnkSections`, `buildPnkOrganistRows`,
-  `resolvePnkSignatureNames`): title `PNK Choir Suguan`, a `PETSA / ORAS` meta
-  line (Date, Day, Time), a six-column table `Blg. | Girls | Lagda ng
-  Pagtanggap | Blg. | Boys | Lagda ng Pagtanggap` with independent 1-based
-  numbering and blank rows to align, an `ORGANIST` band (never `BINHI`), and a
-  2x2 signature grid (`OIC PNK Mang-aawit`, `Pangulong Mang-aawit`,
-  `Destinado ng Lokal`; there is no Tagapagturo field). Preview
-  (`PnkSuguanSheetPage.tsx`), PDF (`pnkSuguanPdfExport.tsx`), Word
-  (`pnkSuguanDocxExport.ts`) and Excel (`pnkSuguanExcel.ts`) all read that one
-  layout. `suguanPdfExport.tsx`, `suguanDocxExport.ts` and
-  `createSuguanExcelBlob` branch to it when `isPnkSuguan` is true.
+  `buildPnkOrganistRowsForSection`, `resolvePnkSectionSignatureNames`). Its
+  format matches the reference PDF: two centred Times New Roman heading lines
+  (`Pagsamba ng Kabataan` bold + `Suguan ng mga Mang-aawit` italic, 18 pt), a
+  centred `PETSA : <date> - <weekday> <time>` line (12 pt, date bold `#EE0000`),
+  and a six-column table `Blg. | Girls | Lagda ng Pagtanggap | Blg. | Boys |
+  Lagda ng Pagtanggap` with a `#FFE599` header row (11 pt headers, 14 pt
+  Girls/Boys), 14 pt names/numbers, independent 1-based numbering and blank rows
+  to align. Column widths are 13.5 mm number / 23 mm signature per half. An
+  `ORGANIST` section prints only for a page with assigned organists (never
+  `BINHI`), and a 2x2 signature grid prints underlined 16 pt names over
+  `OIC`, `OIC`, `Pangulong Mang-aawit` and `Destinado` (roles in reading order;
+  there is no Tagapagturo field). PNK's Special Duties panel shows a second OIC
+  picker (`oic-2`, per schedule) for the top-right OIC cell. The printed heading
+  is not `PNK Choir Suguan`;
+  `PNK_SHEET_TITLE` stays the internal/export filename label.
+  **Each scheduled date is its own page** (`pageSections`
+  maps every page to one schedule section; a monthly Suguan never mixes two
+  dates or rosters on one page), while Girls and Boys stay side by side on that
+  page. The administrative Pangulong Mang-aawit and OIC dropdowns draw from the
+  **AWS Master List** (`pnkOfficerCandidates`; stored under the
+  `pangulong-mang-aawit` / `oic` duty-role keys), and the ORGANIST section reads
+  the organists assigned to that schedule (the AWS pool handed to
+  `OrganistaAssignments`); a page with no assigned organist prints no section,
+  matching the reference. Preview (`PnkSuguanSheetPage.tsx`), PDF
+  (`pnkSuguanPdfExport.ts`, built-in jsPDF `times` font), Word
+  (`pnkSuguanDocxExport.ts`) and Excel (`pnkSuguanExcel.ts`, one worksheet per
+  scheduled date) all read that one layout. `suguanPdfExport.tsx`,
+  `suguanDocxExport.ts` and `createSuguanExcelBlob` branch to it when
+  `isPnkSuguan` is true.
 - **PNK builder defaults and schedule detection.** A new PNK draft starts on
   Mixed Choir and offers only `Single Week` (`one-week`) or `One Month`
   (`one-month`) coverage. The anchor date (week start / month) auto-detects

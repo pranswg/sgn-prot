@@ -1,12 +1,17 @@
 /**
  * PNK Choir Suguan sheet geometry.
  *
- * The PNK sheet mirrors a Choir Suguan (one Suguan record, schedule rosters,
- * organists, signatories) but prints its roster as two panels side by side —
- * Girls on the left and Boys on the right — instead of the AWS voice table.
- * This module is the single source of truth for that layout, so the on-screen
- * preview, the PDF, the Word document and the spreadsheet all read the same
- * numbers (the same rule the AWS sheet follows in `suguanExport.ts`).
+ * The PNK sheet prints one attendance page per scheduled date:
+ * - a centred Times New Roman heading ("Pagsamba ng Kabataan" bold above
+ *   "Suguan ng mga Mang-aawit" italic),
+ * - one `PETSA : <date> - <day> <time>` line (date bold red),
+ * - a six-column yellow-header table (Blg. | Girls | Lagda ng Pagtanggap |
+ *   Blg. | Boys | Lagda ng Pagtanggap) with girls and boys side by side,
+ * - an ORGANIST section when organists are assigned,
+ * - a 2x2 signature grid with underlined names.
+ *
+ * Every page carries its own date, day and time. This module is the single
+ * source of truth for the layout so preview, PDF, Word and Excel match.
  */
 import type {
   ExtraOccasionOrganistaAssignment,
@@ -14,12 +19,18 @@ import type {
   Suguan,
   SuguanDocFormat,
 } from '@/core/types/suguan'
-import type { Choir, ChoirPosition, Gender } from '@/core/types/member'
+import type {
+  Choir,
+  ChoirPosition,
+  Gender,
+  MembershipType,
+} from '@/core/types/member'
 import { formatTime } from '@/lib/format'
 import {
   docMarginsMm,
   docPaperDimensionsMm,
   normalizeDocFormat,
+  FONT_SIZE_PRESETS,
   resolveFontSizePreset,
   resolveSignatureNames,
 } from '@/lib/suguanUtils'
@@ -27,14 +38,27 @@ import { formatDateKeyLongDate, formatWeekday, isDateKey } from '@/lib/phDate'
 import { useSettingsStore } from '@/store/settingsStore'
 
 export const PNK_SHEET_TITLE = 'PNK Choir Suguan'
+/** The two centred heading lines printed on every page of the reference sheet. */
+export const PNK_DOC_BRAND = 'Pagsamba ng Kabataan'
+export const PNK_DOC_SUBTITLE = 'Suguan ng mga Mang-aawit'
 export const PNK_ORGANIST_LABEL = 'ORGANIST'
 
-export const PNK_TITLE_FONT_SIZE_PT = 14
-export const PNK_META_FONT_SIZE_PT = 10
-export const PNK_HEADER_FONT_SIZE_PT = 10
-export const PNK_SECTION_FONT_SIZE_PT = 10
-export const PNK_SIG_NAME_FONT_SIZE_PT = 11
-export const PNK_SIG_ROLE_FONT_SIZE_PT = 9
+/** Legacy/configured duty-role id the Pangulong Mang-aawit selection stores under. */
+export const PNK_PM_DUTY_ROLE_ID = 'pangulong-mang-aawit'
+
+export const PNK_TITLE_FONT_SIZE_PT = 18
+export const PNK_SUBTITLE_FONT_SIZE_PT = 18
+export const PNK_META_FONT_SIZE_PT = 12
+export const PNK_HEADER_FONT_SIZE_PT = 11
+export const PNK_HEADER_GROUP_FONT_SIZE_PT = 14
+export const PNK_BODY_FONT_SIZE_PT = 14
+export const PNK_SIG_NAME_FONT_SIZE_PT = 16
+export const PNK_SIG_ROLE_FONT_SIZE_PT = 16
+
+/** Header fill from the reference sheet (#FFE599). */
+export const PNK_HEADER_FILL = '#FFE599'
+/** Red used for the date inside the PETSA line (#EE0000). */
+export const PNK_DATE_RED = '#EE0000'
 
 /** Column headers, left to right: Girls panel then Boys panel. */
 export const PNK_COLUMN_HEADERS = [
@@ -46,22 +70,32 @@ export const PNK_COLUMN_HEADERS = [
   'Lagda ng Pagtanggap',
 ] as const
 
-/** Relative widths of the six columns: no | name | signature, twice. */
+/** Reference column widths: 13.5 mm number and 23 mm signature per half. */
+export const PNK_NUMBER_COL_WIDTH_MM = 13.5
+export const PNK_SIGNATURE_COL_WIDTH_MM = 23
+
+/** Relative widths kept for backwards compatibility (no | name | signature, twice). */
 export const PNK_COLUMN_WEIGHTS = [7, 24, 19, 7, 24, 19] as const
 
-/** The 2x2 signature grid, in reading order: top-left, top-right, bottom-left, bottom-right. */
+/**
+ * The 2x2 signature grid, in reading order: top-left, top-right bottom-left,
+ * bottom-right. The reference prints two OIC signatories on the top row, then
+ * Pangulong Mang-aawit and Destinado on the bottom row.
+ */
 export const PNK_SIGNATURE_ROLES = [
-  'OIC PNK Mang-aawit',
+  'OIC',
+  'OIC',
   'Pangulong Mang-aawit',
-  '',
-  'Destinado ng Lokal',
+  'Destinado',
 ] as const
 
 /** Points to millimetres; same conversion every sheet renderer uses. */
 export const PT_TO_MM = 25.4 / 72
 
-/** Body rows of clear space kept above the signature grid. */
-const SIG_GAP_ROWS = 2.5
+/** Body rows of clear space kept above the signature grid (reference ~10 mm). */
+const SIG_GAP_MM = 10
+/** Space between the two signature rows (reference ~11 mm). */
+const SIG_ROW_GAP_MM = 11
 
 /** Tightest row compaction allowed to keep a one-page roster and its signatures together. */
 export const PNK_MIN_ONE_PAGE_ROW_SCALE = 0.8
@@ -75,6 +109,7 @@ export interface PnkSheetMember {
   gender?: Gender
   choir?: Choir
   isActive?: boolean
+  membershipType?: MembershipType
   positions?: ChoirPosition[]
   assignedDutyRoleIds?: string[]
 }
@@ -86,12 +121,6 @@ export interface PnkRosterRow {
   boysName: string
 }
 
-export interface PnkScheduleSection {
-  sectionId: string
-  label: string
-  rows: PnkRosterRow[]
-}
-
 export interface PnkOrganistRow {
   no: number
   name: string
@@ -99,17 +128,33 @@ export interface PnkOrganistRow {
 
 export interface PnkSignatureNames {
   oicName: string
+  secondOicName: string
   pmName: string
   destinadoName: string
+}
+
+export interface PnkScheduleSection {
+  sectionId: string
+  label: string
+  date: string
+  dateLabel: string
+  dayLabel: string
+  timeLabel: string
+  metaLine: string
+  rows: PnkRosterRow[]
+  organistRows: PnkOrganistRow[]
+  signatures: PnkSignatureNames
 }
 
 export interface PnkSignatureGeometry {
   gapMm: number
   nameRowMm: number
   roleRowMm: number
-  /** Height of one signature row (name row + role row). */
+  /** Height of one signature row's text (name row + role row). */
   gridRowHMm: number
-  /** `gapMm + 2 * gridRowHMm`. */
+  /** Clear space between the two signature rows. */
+  rowGapMm: number
+  /** `gapMm + 2 * gridRowHMm + rowGapMm`. */
   totalMm: number
   tableWidthMm: number
   columnWidthMm: number
@@ -122,10 +167,10 @@ export interface PnkSignatureGeometry {
 export type PnkPageBlock =
   | { kind: 'section-label'; sectionIndex: number }
   | { kind: 'roster-row'; sectionIndex: number; rowIndex: number }
-  | { kind: 'organist-label' }
-  | { kind: 'organist-row'; rowIndex: number }
+  | { kind: 'organist-label'; sectionIndex: number }
+  | { kind: 'organist-row'; sectionIndex: number; rowIndex: number }
   | { kind: 'sig-gap' }
-  | { kind: 'sig-grid' }
+  | { kind: 'sig-grid'; sectionIndex: number }
 
 export interface PnkSheetLayout {
   fmt: SuguanDocFormat
@@ -134,12 +179,26 @@ export interface PnkSheetLayout {
   margins: { top: number; bottom: number; left: number; right: number }
   fs: ReturnType<typeof resolveFontSizePreset>
   title: string
+  brand: string
+  subtitle: string
   metaLine: string
   nameFontSizePt: number
+  numberFontSizePt: number
+  titleFontSizePt: number
+  subtitleFontSizePt: number
+  metaFontSizePt: number
+  headerFontSizePt: number
+  headerGroupFontSizePt: number
+  smallFontSizePt: number
+  sigNameFontSizePt: number
+  sigRoleFontSizePt: number
   colWidthsMm: number[]
   tableWidthMm: number
   titleRowH: number
   metaRowH: number
+  metaBeforeGap: number
+  metaAfterGap: number
+  dateBandRowH: number
   headerRowH: number
   sectionLabelRowH: number
   bodyRowH: number
@@ -153,8 +212,16 @@ export interface PnkSheetLayout {
   sig: PnkSignatureGeometry
   scale: number
   pages: PnkPageBlock[][]
+  /** The schedule section index each page belongs to (one page never mixes two). */
+  pageSections: number[]
   pageCount: number
   rowsPerPage: number
+  /** Header-row fill from the reference sheet. */
+  headerFill: string
+  /** Date colour from the reference sheet. */
+  dateRed: string
+  /** Kept for renderers that still read the shared accent shape. */
+  accent: { scheduleFill: string; pagtupadFill: string }
 }
 
 function displayNameFor(
@@ -173,9 +240,32 @@ function displayNameFor(
 }
 
 /**
- * The two-panel roster, one section per schedule (or one fallback section for
- * a record without schedules). Girls and Boys are numbered independently from
- * 1 and the shorter panel is padded with blank rows so the two stay aligned.
+ * The active AWS Master List members the PNK sheet's administrative dropdowns
+ * (Pangulong Mang-aawit and OIC) draw from.
+ */
+export function pnkOfficerCandidates<
+  T extends {
+    choir?: Choir
+    isActive?: boolean
+    firstName: string
+    lastName: string
+  },
+>(members: readonly T[]): T[] {
+  return [...members]
+    .filter((member) => (member.isActive ?? false) && member.choir !== 'pnk')
+    .sort(
+      (a, b) =>
+        `${a.lastName} ${a.firstName}`.localeCompare(
+          `${b.lastName} ${b.firstName}`,
+          undefined,
+          { sensitivity: 'base' },
+        ),
+    )
+}
+
+/**
+ * The two-panel roster, one section per schedule occurrence. Each section is
+ * its own page, carrying its own date, day and time.
  */
 export function buildPnkSections(
   suguan: Suguan,
@@ -211,6 +301,41 @@ export function buildPnkSections(
     }))
   }
 
+  const metaFor = (
+    date: string,
+    day: string,
+    time: string,
+  ): Pick<
+    PnkScheduleSection,
+    'date' | 'dateLabel' | 'dayLabel' | 'timeLabel' | 'metaLine'
+  > => {
+    const dateLabel = isDateKey(date)
+      ? formatDateKeyLongDate(date).toLocaleUpperCase()
+      : ''
+    const dayLabel = day.trim()
+      ? day.trim().toLocaleUpperCase()
+      : isDateKey(date)
+        ? formatWeekday(date).toLocaleUpperCase()
+        : ''
+    const timeLabel = time.trim()
+    const metaLine = [
+      `PETSA : ${dateLabel || '—'}`,
+      dayLabel ? `- ${dayLabel}` : '',
+      timeLabel,
+    ]
+      .filter(Boolean)
+      .join(' ')
+    return { date, dateLabel, dayLabel, timeLabel, metaLine }
+  }
+
+  const emptySignature: PnkSignatureNames = {
+    oicName: '',
+    secondOicName: '',
+    pmName: '',
+    destinadoName: (suguan.destinadoName ?? '').trim(),
+  }
+  const recordTimeLabel = suguan.time ? formatTime(suguan.time) : ''
+
   const schedules =
     Array.isArray(suguan.schedules) && suguan.schedules.length > 0
       ? suguan.schedules
@@ -219,29 +344,36 @@ export function buildPnkSections(
     return schedules.map((section) => ({
       sectionId: section.id,
       label: section.scheduleLabel || 'SUGUAN',
+      ...metaFor(
+        section.scheduleDate && isDateKey(section.scheduleDate)
+          ? section.scheduleDate
+          : suguan.date,
+        section.scheduleDay ?? '',
+        section.scheduleTime || recordTimeLabel,
+      ),
       rows: buildRows(
         Array.isArray(section.assignments) ? section.assignments : [],
       ),
+      organistRows: [],
+      signatures: { ...emptySignature },
     }))
   }
   return [
     {
       sectionId: 'single',
-      label: PNK_SHEET_TITLE,
+      label: PNK_DOC_SUBTITLE,
+      ...metaFor(suguan.date, '', recordTimeLabel),
       rows: buildRows(suguan.assignments ?? []),
+      organistRows: [],
+      signatures: { ...emptySignature },
     },
   ]
 }
 
-/** Organista then Reserbang Organista, de-duplicated across schedules. */
-export function buildPnkOrganistRows(
-  suguan: Suguan,
-  members: PnkSheetMember[],
+function organistRowsFromEntries(
+  entries: readonly ExtraOccasionOrganistaAssignment[],
+  memberById: Map<string, PnkSheetMember>,
 ): PnkOrganistRow[] {
-  const memberById = new Map(members.map((member) => [member.id, member]))
-  const entries: ExtraOccasionOrganistaAssignment[] = Object.values(
-    suguan.organistaAssignments ?? {},
-  ).flat()
   const roleOrder: ExtraOccasionOrganistaRole[] = ['organista', 'reserve']
   const seen = new Set<string>()
   const ordered: string[] = []
@@ -267,20 +399,110 @@ export function buildPnkOrganistRows(
     }))
 }
 
-/** `PETSA : <date>   <weekday>   ORAS : <time>`, as the PNK sheet heads its table. */
+/** Organista then Reserbang Organista, de-duplicated across schedules. */
+export function buildPnkOrganistRows(
+  suguan: Suguan,
+  members: PnkSheetMember[],
+): PnkOrganistRow[] {
+  const memberById = new Map(members.map((member) => [member.id, member]))
+  const entries: ExtraOccasionOrganistaAssignment[] = Object.values(
+    suguan.organistaAssignments ?? {},
+  ).flat()
+  return organistRowsFromEntries(entries, memberById)
+}
+
+/**
+ * One page's ORGANIST rows, from the organists assigned to that schedule. The
+ * page only prints its organists when at least one is assigned, matching the
+ * reference sheet where the signature block follows the table directly when no
+ * organist is named.
+ */
+export function buildPnkOrganistRowsForSection(
+  suguan: Suguan,
+  members: PnkSheetMember[],
+  sectionId: string,
+): PnkOrganistRow[] {
+  const memberById = new Map(members.map((member) => [member.id, member]))
+  const entries = suguan.organistaAssignments?.[sectionId] ?? []
+  return organistRowsFromEntries(entries, memberById)
+}
+
+/** `PETSA : <date> - <weekday> <time>`, as the reference sheet heads its table. */
 export function pnkMetaLine(
-  suguan: Pick<Suguan, 'date' | 'time'>,
+  suguan: Pick<Suguan, 'date' | 'time'> & { day?: string },
 ): string {
   const date = isDateKey(suguan.date)
     ? formatDateKeyLongDate(suguan.date).toLocaleUpperCase()
     : ''
-  const day = isDateKey(suguan.date)
-    ? formatWeekday(suguan.date).toLocaleUpperCase()
-    : ''
+  const day = suguan.day?.trim()
+    ? suguan.day.trim().toLocaleUpperCase()
+    : isDateKey(suguan.date)
+      ? formatWeekday(suguan.date).toLocaleUpperCase()
+      : ''
   const time = suguan.time ? formatTime(suguan.time) : ''
-  return [`PETSA : ${date || '—'}`, day, `ORAS : ${time || '—'}`]
+  return [
+    `PETSA : ${date || '—'}`,
+    day ? `- ${day}` : '',
+    time,
+  ]
     .filter(Boolean)
-    .join('   ')
+    .join(' ')
+}
+
+function selectedPmName(
+  suguan: Pick<Suguan, 'dutyRoles'>,
+): string | undefined {
+  return suguan.dutyRoles.find(
+    (role) => role.dutyRoleId === PNK_PM_DUTY_ROLE_ID,
+  )?.memberName
+}
+
+/**
+ * The signature names for one schedule page. OIC is schedule-scoped; a second
+ * OIC entry on the same schedule fills the top-right OIC cell when present.
+ * The Pangulong reads the stored PNK selection when present, otherwise the AWS
+ * Master List rank lookup.
+ */
+export function resolvePnkSectionSignatureNames(
+  suguan: Pick<Suguan, 'dutyRoles' | 'destinadoName'>,
+  members: PnkSheetMember[],
+  sectionId: string | undefined,
+  dutyRoles = useSettingsStore.getState().allDutyRoles(),
+): PnkSignatureNames {
+  const storedPm = selectedPmName(suguan)
+  const pmName =
+    storedPm && storedPm.trim()
+      ? storedPm.trim()
+      : resolveSignatureNames(suguan, members, dutyRoles).pmName
+  const oicEntries = suguan.dutyRoles.filter(
+    (role) => role.dutyRoleId === 'oic',
+  )
+  const scoped = sectionId
+    ? oicEntries.filter((role) => role.scheduleId === sectionId)
+    : []
+  const candidates =
+    scoped.length > 0
+      ? scoped
+      : oicEntries.filter((role) => !role.scheduleId).length > 0
+        ? oicEntries.filter((role) => !role.scheduleId)
+        : oicEntries
+  const secondEntries = suguan.dutyRoles.filter(
+    (role) => role.dutyRoleId === 'oic-2',
+  )
+  const secondScoped = sectionId
+    ? secondEntries.filter((role) => role.scheduleId === sectionId)
+    : []
+  const secondCandidates =
+    secondScoped.length > 0
+      ? secondScoped
+      : secondEntries.filter((role) => !role.scheduleId)
+  return {
+    oicName: candidates[0]?.memberName ?? '',
+    secondOicName:
+      secondCandidates[0]?.memberName ?? candidates[1]?.memberName ?? '',
+    pmName,
+    destinadoName: (suguan.destinadoName ?? '').trim(),
+  }
 }
 
 export function resolvePnkSignatureNames(
@@ -288,22 +510,20 @@ export function resolvePnkSignatureNames(
   members: PnkSheetMember[],
   dutyRoles = useSettingsStore.getState().allDutyRoles(),
 ): PnkSignatureNames {
-  const { pmName } = resolveSignatureNames(suguan, members, dutyRoles)
-  const oicName =
-    suguan.dutyRoles.find((role) => role.dutyRoleId === 'oic')?.memberName ?? ''
-  return {
-    oicName,
-    pmName,
-    destinadoName: (suguan.destinadoName ?? '').trim(),
-  }
+  return resolvePnkSectionSignatureNames(
+    suguan,
+    members,
+    undefined,
+    dutyRoles,
+  )
 }
 
 /** The four grid cells, in reading order: top-left, top-right, bottom-left, bottom-right. */
 export function pnkSignatureEntries(signatures: PnkSignatureNames): string[] {
   return [
     signatures.oicName,
+    signatures.secondOicName,
     signatures.pmName,
-    '',
     signatures.destinadoName,
   ]
 }
@@ -318,10 +538,29 @@ export function computePnkSuguanLayout(
   const margins = docMarginsMm(fmt)
   const selectedFs = resolveFontSizePreset(fmt)
   const baseFs = resolveFontSizePreset({ ...fmt, fontSize: 'normal' })
+  const dutyRoles = useSettingsStore.getState().allDutyRoles()
 
-  const sections = buildPnkSections(suguan, members)
-  const organistRows = buildPnkOrganistRows(suguan, members)
-  const signatures = resolvePnkSignatureNames(suguan, members)
+  const sections = buildPnkSections(suguan, members).map((section) => ({
+    ...section,
+    organistRows: buildPnkOrganistRowsForSection(
+      suguan,
+      members,
+      section.sectionId,
+    ),
+    signatures: resolvePnkSectionSignatureNames(
+      suguan,
+      members,
+      section.sectionId,
+      dutyRoles,
+    ),
+  }))
+  const signatures = sections[0]?.signatures ?? {
+    oicName: '',
+    secondOicName: '',
+    pmName: '',
+    destinadoName: '',
+  }
+  const organistRows = sections.flatMap((section) => section.organistRows)
 
   const rosterNames = sections.flatMap((section) =>
     section.rows.flatMap((row) => [row.girlsName, row.boysName]),
@@ -334,36 +573,65 @@ export function computePnkSuguanLayout(
   const hasRows = assignedCount > 0
 
   const tableWidthMm = dims.width - margins.left - margins.right
-  const weightTotal = PNK_COLUMN_WEIGHTS.reduce((a, b) => a + b, 0)
-  const colWidthsMm = PNK_COLUMN_WEIGHTS.map(
-    (weight) => (weight / weightTotal) * tableWidthMm,
+  const halfWidthMm = tableWidthMm / 2
+  const numberWidthMm = Math.min(
+    PNK_NUMBER_COL_WIDTH_MM,
+    halfWidthMm * 0.2,
   )
+  const signatureWidthMm = Math.min(
+    PNK_SIGNATURE_COL_WIDTH_MM,
+    halfWidthMm * 0.32,
+  )
+  const nameWidthMm = halfWidthMm - numberWidthMm - signatureWidthMm
+  const colWidthsMm = [
+    numberWidthMm,
+    nameWidthMm,
+    signatureWidthMm,
+    numberWidthMm,
+    nameWidthMm,
+    signatureWidthMm,
+  ]
 
   const spacingMm =
     ((fmt.tableSpacingBeforePt ?? 0) + (fmt.tableSpacingAfterPt ?? 0)) *
     PT_TO_MM
 
-  const titleRowH = PNK_TITLE_FONT_SIZE_PT * 1.3 * PT_TO_MM
-  const metaRowH = PNK_META_FONT_SIZE_PT * 1.4 * PT_TO_MM + 1.5
-  const headerRowH = (PNK_HEADER_FONT_SIZE_PT * 1.25 * 2 + 4) * PT_TO_MM
-  const baseSectionLabelRowH = (PNK_SECTION_FONT_SIZE_PT * 1.4 + 3) * PT_TO_MM
-  const nameFontSizePt = selectedFs.bodyFontSize
-  const baseBodyRowH =
-    Math.max(baseFs.rowHeight * PT_TO_MM, nameFontSizePt * PT_TO_MM * 1.6) +
-    spacingMm
+  // The reference is Times New Roman at 14 pt body; the font-size option scales
+  // only the roster names/numbers (normal preset stays at the reference 14 pt).
+  const nameScale =
+    selectedFs.bodyFontSize / FONT_SIZE_PRESETS.normal.bodyFontSize
+  const nameFontSizePt = PNK_BODY_FONT_SIZE_PT * nameScale
+  const numberFontSizePt = nameFontSizePt
+  const titleFontSizePt = PNK_TITLE_FONT_SIZE_PT
+  const subtitleFontSizePt = PNK_SUBTITLE_FONT_SIZE_PT
+  const metaFontSizePt = PNK_META_FONT_SIZE_PT
+  const headerFontSizePt = PNK_HEADER_FONT_SIZE_PT
+  const headerGroupFontSizePt = PNK_HEADER_GROUP_FONT_SIZE_PT
+  const sigNameFontSizePt = PNK_SIG_NAME_FONT_SIZE_PT
+  const sigRoleFontSizePt = PNK_SIG_ROLE_FONT_SIZE_PT
 
-  const nameRowMm = PNK_SIG_NAME_FONT_SIZE_PT * 1.9 * PT_TO_MM
-  const roleRowMm = PNK_SIG_ROLE_FONT_SIZE_PT * 1.9 * PT_TO_MM
-  const gapMm = hasRows
-    ? Math.max(baseBodyRowH * SIG_GAP_ROWS, nameRowMm * 0.75)
-    : 0
+  const titleRowH = 2 * titleFontSizePt * 1.15 * PT_TO_MM
+  const metaBeforeGap = 4
+  const metaRowH = metaFontSizePt * 1.35 * PT_TO_MM
+  const metaAfterGap = 2
+  const dateBandRowH = metaRowH
+  const headerRowH = 10.4
+  const baseSectionLabelRowH = 8
+  const nameRowMm = 7.6
+  const roleRowMm = 6.2
+  const baseBodyRowH =
+    Math.max(10.1 * nameScale, nameFontSizePt * PT_TO_MM * 1.35) + spacingMm
+
+  const gapMm = hasRows ? SIG_GAP_MM : 0
+  const rowGapMm = hasRows ? SIG_ROW_GAP_MM : 0
   const gridRowHMm = nameRowMm + roleRowMm
   const sig: PnkSignatureGeometry = {
     gapMm,
     nameRowMm,
     roleRowMm,
     gridRowHMm,
-    totalMm: gapMm + gridRowHMm * 2,
+    rowGapMm,
+    totalMm: gapMm + gridRowHMm * 2 + rowGapMm,
     tableWidthMm,
     columnWidthMm: tableWidthMm / 2,
     leftCenterMm: tableWidthMm * 0.25,
@@ -372,116 +640,85 @@ export function computePnkSuguanLayout(
     roleCenterMm: roleRowMm / 2,
   }
 
-  const topBlockH = titleRowH + metaRowH + headerRowH
+  const topBlockH =
+    titleRowH +
+    metaBeforeGap +
+    metaRowH +
+    metaAfterGap +
+    headerRowH
   const usableTableH = Math.max(
     0,
     dims.height - margins.top - margins.bottom - topBlockH,
   )
-  const continuationTopH = headerRowH
-  const continuationTableH = Math.max(
-    0,
-    dims.height - margins.top - margins.bottom - continuationTopH,
-  )
+  const pageCapacity = () => Math.max(0, usableTableH - sig.totalMm)
 
-  // A roster that fits one page without signatures must not spill to a second
-  // page only for the signature grid. Tighten rows, never the text.
-  const rawContentH =
-    sections.reduce(
-      (total, section) =>
-        total + baseSectionLabelRowH + section.rows.length * baseBodyRowH,
-      0,
-    ) +
-    (organistRows.length > 0
-      ? baseSectionLabelRowH + organistRows.length * baseBodyRowH
-      : 0)
   let sectionLabelRowH = baseSectionLabelRowH
   let bodyRowH = baseBodyRowH
   let scale = 1
-  if (
-    rawContentH > usableTableH - sig.totalMm &&
-    rawContentH <= continuationTableH
-  ) {
-    const fit = (usableTableH - sig.totalMm) / rawContentH
-    if (fit >= PNK_MIN_ONE_PAGE_ROW_SCALE) {
-      scale = fit
-      sectionLabelRowH = baseSectionLabelRowH * fit
-      bodyRowH = baseBodyRowH * fit
+
+  const rawContentHFor = (section: PnkScheduleSection) =>
+    section.rows.length * bodyRowH +
+    (section.organistRows.length > 0
+      ? sectionLabelRowH + section.organistRows.length * bodyRowH
+      : 0)
+
+  // A roster that fits one page without signatures must not spill to a second
+  // page only for the signature grid. Tighten rows, never the text.
+  const onlySection = sections.length === 1 ? sections[0] : undefined
+  if (onlySection) {
+    const raw = rawContentHFor(onlySection)
+    if (
+      raw > pageCapacity() + FLOW_EPSILON_MM &&
+      raw <= usableTableH
+    ) {
+      const fit = pageCapacity() / raw
+      if (fit >= PNK_MIN_ONE_PAGE_ROW_SCALE) {
+        scale = fit
+        sectionLabelRowH = baseSectionLabelRowH * fit
+        bodyRowH = baseBodyRowH * fit
+      }
     }
   }
 
-  const flow = (): PnkPageBlock[][] => {
-    const pages: PnkPageBlock[][] = []
+  const pages: PnkPageBlock[][] = []
+  const pageSections: number[] = []
+  sections.forEach((section, si) => {
     let blocks: PnkPageBlock[] = []
     let cursor = 0
-    let firstPage = true
-    const capacity = () =>
-      Math.max(
-        0,
-        (firstPage ? usableTableH : continuationTableH) - sig.totalMm,
-      )
-    const breakPage = () => {
+    const flush = () => {
       if (blocks.length > 0) {
         pages.push(blocks)
-        if (firstPage) firstPage = false
+        pageSections.push(si)
+        blocks = []
+        cursor = 0
       }
-      blocks = []
-      cursor = 0
     }
 
-    sections.forEach((section, si) => {
-      let rowIndex = 0
-      let needsLabel = true
-      do {
-        if (needsLabel) {
-          if (cursor + sectionLabelRowH > capacity() + FLOW_EPSILON_MM) {
-            breakPage()
-          }
-          blocks.push({ kind: 'section-label', sectionIndex: si })
-          cursor += sectionLabelRowH
-          needsLabel = false
-        }
-        while (
-          rowIndex < section.rows.length &&
-          cursor + bodyRowH <= capacity() + FLOW_EPSILON_MM
-        ) {
-          blocks.push({ kind: 'roster-row', sectionIndex: si, rowIndex })
-          cursor += bodyRowH
-          rowIndex++
-        }
-        if (rowIndex < section.rows.length) {
-          breakPage()
-          needsLabel = true
-        }
-      } while (rowIndex < section.rows.length)
-    })
+    for (let rowIndex = 0; rowIndex < section.rows.length; rowIndex++) {
+      if (cursor + bodyRowH > pageCapacity() + FLOW_EPSILON_MM) flush()
+      blocks.push({ kind: 'roster-row', sectionIndex: si, rowIndex })
+      cursor += bodyRowH
+    }
 
-    if (organistRows.length > 0) {
-      if (cursor + sectionLabelRowH > capacity() + FLOW_EPSILON_MM) breakPage()
-      blocks.push({ kind: 'organist-label' })
+    if (section.organistRows.length > 0) {
+      if (cursor + sectionLabelRowH > pageCapacity() + FLOW_EPSILON_MM) flush()
+      blocks.push({ kind: 'organist-label', sectionIndex: si })
       cursor += sectionLabelRowH
-      organistRows.forEach((_, rowIndex) => {
-        if (cursor + bodyRowH > capacity() + FLOW_EPSILON_MM) breakPage()
-        blocks.push({ kind: 'organist-row', rowIndex })
+      section.organistRows.forEach((_, rowIndex) => {
+        if (cursor + bodyRowH > pageCapacity() + FLOW_EPSILON_MM) flush()
+        blocks.push({ kind: 'organist-row', sectionIndex: si, rowIndex })
         cursor += bodyRowH
       })
     }
 
-    blocks.push({ kind: 'sig-gap' }, { kind: 'sig-grid' })
-    if (blocks.length > 0) pages.push(blocks)
-    return pages
-  }
+    blocks.push({ kind: 'sig-gap' }, { kind: 'sig-grid', sectionIndex: si })
+    flush()
+  })
 
-  let pages = flow()
-  if (scale < 1 && pages.length > 1) {
-    scale = 1
-    sectionLabelRowH = baseSectionLabelRowH
-    bodyRowH = baseBodyRowH
-    pages = flow()
-  }
-
+  const metaLine = sections[0]?.metaLine ?? pnkMetaLine(suguan)
   const rowsPerPage = Math.max(
     1,
-    Math.floor((usableTableH - sig.totalMm) / bodyRowH),
+    Math.floor(pageCapacity() / bodyRowH),
   )
 
   return {
@@ -491,12 +728,26 @@ export function computePnkSuguanLayout(
     margins,
     fs: baseFs,
     title: PNK_SHEET_TITLE,
-    metaLine: pnkMetaLine(suguan),
+    brand: PNK_DOC_BRAND,
+    subtitle: PNK_DOC_SUBTITLE,
+    metaLine,
     nameFontSizePt,
+    numberFontSizePt,
+    titleFontSizePt,
+    subtitleFontSizePt,
+    metaFontSizePt,
+    headerFontSizePt,
+    headerGroupFontSizePt,
+    smallFontSizePt: metaFontSizePt,
+    sigNameFontSizePt,
+    sigRoleFontSizePt,
     colWidthsMm,
     tableWidthMm,
     titleRowH,
     metaRowH,
+    metaBeforeGap,
+    metaAfterGap,
+    dateBandRowH,
     headerRowH,
     sectionLabelRowH,
     bodyRowH,
@@ -510,8 +761,12 @@ export function computePnkSuguanLayout(
     sig,
     scale,
     pages,
+    pageSections,
     pageCount: pages.length,
     rowsPerPage,
+    headerFill: PNK_HEADER_FILL,
+    dateRed: PNK_DATE_RED,
+    accent: { scheduleFill: PNK_HEADER_FILL, pagtupadFill: PNK_HEADER_FILL },
   }
 }
 
@@ -524,3 +779,15 @@ export function estimatePnkSuguanPages(
   return { pages: layout.pageCount, rowsPerPage: layout.rowsPerPage }
 }
 
+/**
+ * `#RRGGBB` to `[r, g, b]`; shared by the PDF, Word and Excel renderers so the
+ * header fill and red date match in every export.
+ */
+export function pnkAccentRgb(hex: string): [number, number, number] {
+  const normalized = hex.replace('#', '')
+  return [
+    Number.parseInt(normalized.slice(0, 2), 16),
+    Number.parseInt(normalized.slice(2, 4), 16),
+    Number.parseInt(normalized.slice(4, 6), 16),
+  ]
+}

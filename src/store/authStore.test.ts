@@ -92,3 +92,11 @@ test('changing a password requires being signed in as that account', async () =>
   // No audit entry is written on a rejected change.
   assert.equal(useAdminStore.getState().auditLogs.length, 0)
 })
+
+test('sign-in says the server is not set up when env keys are missing', async () => {
+  useAuthStore.getState().clear()
+  const result = await useAuthStore.getState().signIn('admin', 'admin1234')
+  assert.ok('problems' in result)
+  assert.match(result.problems[0].message, /\.env\.local/)
+  assert.match(result.problems[0].message, /VITE_SUPABASE_URL/)
+})

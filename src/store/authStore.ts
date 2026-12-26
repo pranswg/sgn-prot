@@ -8,7 +8,7 @@ import {
   type FieldProblem,
 } from '@/lib/credentials'
 import { profileToAccount, resolveSignInAddress, type ProfileRow } from '@/lib/authIdentity'
-import { getSupabase } from '@/lib/supabase'
+import { getSupabase, isSupabaseConfigured } from '@/lib/supabase'
 import {
   createRole,
   createUser,
@@ -262,6 +262,17 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   signIn: async (identifier, password) => {
     const browser = browserContext()
     const normalized = normalizeUsername(identifier)
+    if (!isSupabaseConfigured()) {
+      return {
+        problems: [
+          {
+            field: 'form',
+            message:
+              'The server is not set up yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.local, then restart the app.',
+          },
+        ],
+      }
+    }
     try {
       const client = getSupabase()
       const email = await resolveSignInAddress(identifier, async (username) => {

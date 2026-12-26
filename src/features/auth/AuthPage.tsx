@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PasswordInput } from '@/components/PasswordInput'
+import { isSupabaseConfigured } from '@/lib/supabase'
 import { useAuthStore } from '@/store/authStore'
 
 /**
@@ -55,6 +56,17 @@ export function AuthPage() {
               <p className="text-sm text-muted-foreground">Choir Manager</p>
             </div>
           </div>
+
+          {!isSupabaseConfigured() && (
+            <p
+              role="status"
+              className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+            >
+              Server connection is not set up. Add <code>VITE_SUPABASE_URL</code>{' '}
+              and <code>VITE_SUPABASE_ANON_KEY</code> to <code>.env.local</code>{' '}
+              in the project root, then restart the app.
+            </p>
+          )}
 
           <form
             onSubmit={handleSubmit}

@@ -59,7 +59,11 @@ import { useAssignmentPresetStore } from '@/store/assignmentPresetStore'
 import { buildMemberReferences, memberInitials } from '@/lib/memberDirectory'
 import { CHOIR_LABELS, choirOf, choirsPresent, pnkVoiceOptions } from '@/lib/choirs'
 import { membersBookedAtSameInstant } from './doubleBooking'
-import { MAX_WRITE_IN_ROWS, normalizeWriteInRows } from '@/lib/suguanUtils'
+import {
+  isPnkSuguan,
+  MAX_WRITE_IN_ROWS,
+  normalizeWriteInRows,
+} from '@/lib/suguanUtils'
 import { cn } from '@/lib/utils'
 import type { Choir, Member } from '@/core/types/member'
 import type { SuguanAssignment, SuguanScheduleSection } from '@/core/types/suguan'
@@ -82,6 +86,12 @@ interface AssignmentWorkspaceProps {
    * choir.
    */
   members: Member[]
+  /**
+   * The choir this builder serves. The PNK Choir Suguan prints Girls and Boys
+   * side by side, so its pool keeps both genders and offers only the PNK
+   * voices. Absent means AWS.
+   */
+  choir?: Choir
   /** Id of the Suguan being edited, excluded from double-booking checks. */
   editingId?: string | null
   /**
@@ -290,6 +300,7 @@ export function AssignmentWorkspace({
   draft,
   patch,
   members,
+  choir = 'aws',
   editingId,
   conflictIds,
   onMembersAdded,
@@ -297,6 +308,7 @@ export function AssignmentWorkspace({
   layout = 'builder',
 }: AssignmentWorkspaceProps) {
   const isOccasion = layout === 'occasion'
+  const isPnk = choir === 'pnk'
   const { can } = usePermissions()
   const canAssignMembers = can('assign-members')
   const allVoices = useSettingsStore((s) => s.allVoices)
@@ -365,11 +377,16 @@ export function AssignmentWorkspace({
     })
   }
 
-  const groupGenders = groupGendersFor(draft.group)
-  const choirVoices = useMemo(
-    () => voices.filter((v) => groupGenders.includes(v.gender)),
-    [voices, groupGenders],
+  // PNK prints every singer on one Girls/Boys sheet, so the pool keeps both
+  // genders and the voice chips narrow to the PNK voices.
+  const groupGenders = useMemo<('female' | 'male')[]>(
+    () => (isPnk ? ['female', 'male'] : groupGendersFor(draft.group)),
+    [isPnk, draft.group],
   )
+  const choirVoices = useMemo(() => {
+    const byGender = voices.filter((v) => groupGenders.includes(v.gender))
+    return isPnk ? pnkVoiceOptions(byGender) : byGender
+  }, [voices, groupGenders, isPnk])
   /**
    * The choirs actually in the pool. Two or more means the officer can switch
    * choirs; one means there is nothing to switch to, so no control is drawn.
@@ -402,6 +419,16 @@ export function AssignmentWorkspace({
     [members],
   )
 
+  // The two choirs are sealed: a PNK booking never marks an AWS member and the
+  // other way around.
+  const choirRecords = useMemo(
+    () =>
+      isPnk
+        ? allSuguan.filter((item) => isPnkSuguan(item))
+        : allSuguan.filter((item) => !isPnkSuguan(item)),
+    [allSuguan, isPnk],
+  )
+
   const doubleBooked = useMemo(
     () =>
       // An occasion's conflicts come from the Extra Occasion conflict engine
@@ -409,12 +436,12 @@ export function AssignmentWorkspace({
       // worship-service scan.
       isOccasion
         ? EMPTY_IDS
-        : membersBookedAtSameInstant(allSuguan, {
+        : membersBookedAtSameInstant(choirRecords, {
             date: draft.date,
             time: draft.time,
             editingId,
           }),
-    [allSuguan, draft.date, draft.time, editingId, isOccasion],
+    [choirRecords, draft.date, draft.time, editingId, isOccasion],
   )
 
   // Same-timestamp clashes plus any externally-supplied conflicts (the Extra

@@ -21,10 +21,12 @@ import {
   eventTypeLabel,
   extraOccasionSheetHeading,
   formatEventDate,
+  isPnkSuguan,
   resolveSignatureNames,
   suguanFileName,
   suguanSheetTitle,
 } from '@/lib/suguanUtils'
+import { exportPnkSuguanPdf } from './pnkSuguanPdfExport'
 import sheetRegularUrl from '@/assets/fonts/Inter-Regular.ttf?url'
 import sheetBoldUrl from '@/assets/fonts/Inter-Bold.ttf?url'
 import bookAntiquaRegularUrl from '@/assets/fonts/BookAntiqua-Regular.ttf?url'
@@ -70,6 +72,9 @@ export async function exportSuguanPdf(
   output: 'download' | 'preview' = 'download',
   filename?: string,
 ): Promise<Blob | void> {
+  if (isPnkSuguan(suguan)) {
+    return exportPnkSuguanPdf(suguan, members, docFormat, output, filename)
+  }
   const { jsPDF } = await import('jspdf')
   const layout = computeSuguanLayout(suguan, members, docFormat)
   const { fmt, fs } = layout

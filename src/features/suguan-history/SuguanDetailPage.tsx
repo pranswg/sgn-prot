@@ -41,8 +41,9 @@ import {
   serviceTypeLabel,
 } from '@/lib/suguanUtils'
 import { exportSuguanExcel } from '@/lib/suguanExport'
-import { suguanFileName } from '@/lib/suguanUtils'
+import { isPnkSuguan, suguanFileName } from '@/lib/suguanUtils'
 import { exportSuguanPdf } from '@/features/suguan-builder/suguanPdfExport'
+import { exportSuguanDocx } from '@/features/suguan-builder/suguanDocxExport'
 import { SuguanSheetPreview } from '@/features/suguan-builder/SuguanSheetPreview'
 import { ExtraOccasionPreview } from '@/features/extra-occasion-suguan/ExtraOccasionPreview'
 import {
@@ -137,6 +138,9 @@ export function SuguanDetailPage() {
   }
 
   const isExtraOccasion = Boolean(s.extraOccasion)
+  const isPnk = isPnkSuguan(s)
+  const choir = isPnk ? ('pnk' as const) : ('aws' as const)
+  const historyPage = isPnk ? 'pnk-suguan-history' : 'suguan-history'
   const extraOccasionLabel = isExtraOccasion ? extraOccasionRecordLabel(s) : ''
   const serviceName = isExtraOccasion ? extraOccasionLabel : serviceTypeLabel(s)
   const assignedCount = isExtraOccasion
@@ -148,17 +152,23 @@ export function SuguanDetailPage() {
         (count, assignments) => count + assignments.length,
         0,
       )
-    : s.assignments.length
+    : s.assignments.length +
+      (isPnk
+        ? Object.values(s.organistaAssignments ?? {}).reduce(
+            (count, assignments) => count + assignments.length,
+            0,
+          )
+        : 0)
   const editRecord = () =>
     isExtraOccasion
       ? editExtraOccasionSuguan(s.id)
-      : editSuguanInBuilder(s.id)
+      : editSuguanInBuilder(s.id, choir)
   // Opens the matching editor seeded with this record but detached from it, so
   // pressing Save adds a new history entry and leaves this one untouched.
   const saveAsNew = () =>
     isExtraOccasion
       ? copyExtraOccasionSuguanAsNew(s.id)
-      : copySuguanAsNew(s.id)
+      : copySuguanAsNew(s.id, choir)
 
   const events = s.events ?? []
   const docFormat = normalizeDocFormat(s.docFormat)
@@ -283,7 +293,7 @@ export function SuguanDetailPage() {
   }
 
   const handleExportDocx = () => {
-    if (!s.extraOccasion) return
+    if (!s.extraOccasion && !isPnk) return
     const fileName = suguanFileName(s, 'docx')
     requestExport({
       filename: fileName,
@@ -292,17 +302,21 @@ export function SuguanDetailPage() {
   }
 
   const runExportDocx = async (fileName: string) => {
-    if (!s.extraOccasion) return
+    if (!s.extraOccasion && !isPnk) return
     setExporting('docx')
     try {
-      await exportExtraOccasionDocx({
-        ...extraOccasionExportOptionsForRecord(s, members, allVoices()),
-        filename: fileName,
-      })
-      toast.success('Extra Occasion Suguan exported as Word.')
+      if (s.extraOccasion) {
+        await exportExtraOccasionDocx({
+          ...extraOccasionExportOptionsForRecord(s, members, allVoices()),
+          filename: fileName,
+        })
+      } else {
+        await exportSuguanDocx(s, members, s.docFormat, fileName)
+      }
+      toast.success('SUGUAN sheet exported as Word.')
     } catch (error) {
       console.error(error)
-      toast.error('Could not export the Extra Occasion Suguan as Word.')
+      toast.error('Could not export the Suguan as Word.')
     } finally {
       setExporting(null)
     }
@@ -311,7 +325,7 @@ export function SuguanDetailPage() {
   const exportOptions: ExportOption[] = [
     { id: 'pdf', label: 'PDF', format: 'pdf' },
     { id: 'excel', label: 'Excel', format: 'excel' },
-    ...(s.extraOccasion
+    ...(s.extraOccasion || isPnk
       ? [{ id: 'word', label: 'Word', format: 'word' as const }]
       : []),
   ]
@@ -344,7 +358,7 @@ export function SuguanDetailPage() {
       <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card p-4 shadow-sm md:hidden">
         <div className="flex items-center gap-2 text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
           <span className="inline-flex h-5 items-center rounded-full bg-primary/10 px-2 text-[0.625rem] text-primary">
-            AWS
+            {isPnk ? 'PNK' : 'AWS'}
           </span>
           Saved record
         </div>
@@ -402,7 +416,7 @@ export function SuguanDetailPage() {
           variant="ghost"
           size="sm"
           className="-ml-2 text-muted-foreground"
-          onClick={() => navigate('suguan-history')}
+          onClick={() => navigate(historyPage)}
         >
           <ArrowLeft className="size-4" />
           Back to history
@@ -418,9 +432,13 @@ export function SuguanDetailPage() {
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
             <span className="inline-flex h-5 items-center rounded-full bg-primary/10 px-2 text-[0.625rem] text-primary">
-              AWS
+              {isPnk ? 'PNK' : 'AWS'}
             </span>
-            {isExtraOccasion ? 'Extra Occasion Suguan' : 'Choir Suguan'}
+            {isExtraOccasion
+              ? 'Extra Occasion Suguan'
+              : isPnk
+                ? 'PNK Choir Suguan'
+                : 'Choir Suguan'}
           </div>
           <h1 className="mt-1.5 text-[1.375rem] font-semibold leading-tight tracking-tight text-foreground">
             {serviceName}
@@ -613,7 +631,7 @@ export function SuguanDetailPage() {
               onClick={() => {
                 deleteSuguan(s.id)
                 toast.success('Suguan deleted.')
-                navigate('suguan-history')
+                navigate(historyPage)
               }}
             >
               Delete

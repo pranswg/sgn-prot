@@ -19,7 +19,9 @@ import { useNavStore } from '@/store/navStore'
 import { useSuguanStore } from '@/store/suguanStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useMemberStore } from '@/store/memberStore'
-import { membersOf } from '@/lib/choirs'
+import { membersOf, pnkVoiceOptions } from '@/lib/choirs'
+import { isPnkSuguan } from '@/lib/suguanUtils'
+import type { Choir } from '@/core/types/member'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useAsyncAction } from '@/hooks/useAsyncAction'
 import { useWorshipScheduleCategories } from '@/store/worshipScheduleStore'
@@ -48,7 +50,10 @@ export type { SuguanDraft } from './builderState'
 
 const STEP_ICONS = [CalendarDays, CalendarClock, UserRound, Eye]
 
-export function SuguanBuilderPage() {
+export function SuguanBuilderPage({
+  choir = 'aws',
+}: { choir?: Choir } = {}) {
+  const isPnk = choir === 'pnk'
   const { can } = usePermissions()
   const navigate = useNavStore((s) => s.navigate)
   const openSuguanDetail = useNavStore((s) => s.openSuguanDetail)
@@ -61,17 +66,29 @@ export function SuguanBuilderPage() {
   const createSuguan = useSuguanStore((s) => s.createSuguan)
   const updateSuguan = useSuguanStore((s) => s.updateSuguan)
   const allVoices = useSettingsStore((s) => s.allVoices)
-  const voices = allVoices()
+  const voices = useMemo(() => {
+    const list = allVoices()
+    return isPnk ? pnkVoiceOptions(list) : list
+  }, [allVoices, isPnk])
   const allServiceTypes = useSettingsStore((s) => s.allServiceTypes)
   const pagsambaId = pagsambaServiceTypeId(allServiceTypes())
   const allMembers = useMemberStore((s) => s.members)
-  // The builder only ever books AWS members; PNK has its own (sealed) list and
-  // no AWS Suguan may pick from it.
-  const members = useMemo(() => membersOf(allMembers, 'aws'), [allMembers])
+  // Each builder books its own sealed choir: the AWS builder never sees a PNK
+  // member and the PNK builder never sees an AWS one.
+  const members = useMemo(() => membersOf(allMembers, choir), [allMembers, choir])
+  const builderName = isPnk ? 'PNK Choir Suguan' : 'Choir Suguan'
+  const builderSuguanList = useMemo(
+    () =>
+      suguanList.filter((item) =>
+        isPnk ? isPnkSuguan(item) : !isPnkSuguan(item),
+      ),
+    [suguanList, isPnk],
+  )
   const scheduleCategories = useWorshipScheduleCategories()
   const draftFromSuguan = (suguan: Suguan) => {
     const draft = createDraftFromSuguan(suguan, voices, scheduleCategories)
     if (!suguan.extraOccasion) draft.serviceTypeId = pagsambaId
+    if (isPnk) draft.choir = 'pnk'
     return draft
   }
 
@@ -111,7 +128,7 @@ export function SuguanBuilderPage() {
       ? draftFromSuguan(existing)
       : copySource
         ? draftFromCopy(copySource)
-        : createEmptyDraft(voices, scheduleCategories, pagsambaId),
+        : createEmptyDraft(voices, scheduleCategories, pagsambaId, choir),
   )
   const [startOpen, setStartOpen] = useState(!existing && !copySource)
 
@@ -122,7 +139,7 @@ export function SuguanBuilderPage() {
         ? draftFromSuguan(existing)
         : copySource
           ? draftFromCopy(copySource)
-          : createEmptyDraft(voices, scheduleCategories, pagsambaId),
+          : createEmptyDraft(voices, scheduleCategories, pagsambaId, choir),
     )
     setStep(existing ? BUILDER_STEPS.length - 1 : 0)
     setStartOpen(!existing && !copySource)
@@ -175,6 +192,12 @@ export function SuguanBuilderPage() {
       dutyRoles: draft.dutyRoles,
       writeInRows: draft.writeInRows,
       destinadoName: draft.destinadoName.trim() || undefined,
+      ...(isPnk
+        ? {
+            choir: 'pnk' as const,
+            organistaAssignments: draft.organistaAssignments,
+          }
+        : {}),
     }
 
     if (existing) {
@@ -197,6 +220,12 @@ pagsasanayDate: draft.pagsasanayDate || undefined,
       copiedFromId: draft.copiedFromId || undefined,
       writeInRows: draft.writeInRows,
       destinadoName: draft.destinadoName.trim() || undefined,
+      ...(isPnk
+        ? {
+            choir: 'pnk' as const,
+            organistaAssignments: draft.organistaAssignments,
+          }
+        : {}),
     })
     updateSuguan(created.id, {
       voiceCapacities: draft.voiceCapacities,
@@ -204,6 +233,7 @@ pagsasanayDate: draft.pagsasanayDate || undefined,
       schedules: draft.schedules,
       dutyRoles: draft.dutyRoles,
       writeInRows: draft.writeInRows,
+      ...(isPnk ? { organistaAssignments: draft.organistaAssignments } : {}),
     })
     toast.success('Suguan saved.')
     openSuguanDetail(created.id)
@@ -238,7 +268,7 @@ pagsasanayDate: draft.pagsasanayDate || undefined,
               </Button>
               <div className="min-w-0 flex-1 text-center">
                 <p className="truncate text-sm font-semibold text-foreground">
-                  Choir Suguan
+                  {builderName}
                 </p>
                 <p className="truncate text-[0.6875rem] text-muted-foreground">
                   Suguan • INC Choir
@@ -270,7 +300,7 @@ pagsasanayDate: draft.pagsasanayDate || undefined,
             </span>
             <div className="min-w-0">
 <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">
-                Choir Suguan
+                {builderName}
               </h1>
               {/* The step count and the group are both on screen already — in
                   the stepper and in step 1's own fields — so this line only
@@ -306,7 +336,7 @@ pagsasanayDate: draft.pagsasanayDate || undefined,
                 variant="ghost"
                 size="sm"
                 className="hidden text-muted-foreground xl:flex"
-                onClick={startNewSuguan}
+                onClick={() => startNewSuguan(choir)}
               >
                 <RotateCcw className="size-4" />
                 Start over
@@ -400,7 +430,20 @@ pagsasanayDate: draft.pagsasanayDate || undefined,
             draft={draft}
             patch={patch}
             members={members}
+            choir={choir}
             editingId={editingId}
+            organista={
+              isPnk
+                ? {
+                    schedules: draft.schedules,
+                    assignments: draft.organistaAssignments,
+                    members,
+                    canAssign: can('assign-members'),
+                    onChange: (organistaAssignments) =>
+                      patch({ organistaAssignments }),
+                  }
+                : undefined
+            }
           />
         </div>
       ) : step === 0 ? (
@@ -412,6 +455,7 @@ pagsasanayDate: draft.pagsasanayDate || undefined,
         <div className="min-w-0 rounded-xl border border-border/70 bg-card p-4">
           <PreviewStep
             draft={draft}
+            choir={choir}
             onSave={handleSave}
             isExisting={Boolean(existing)}
           />
@@ -466,7 +510,7 @@ pagsasanayDate: draft.pagsasanayDate || undefined,
             size="icon-sm"
             title="Start over"
             aria-label="Start over"
-            onClick={startNewSuguan}
+            onClick={() => startNewSuguan(choir)}
           >
             <RotateCcw className="size-4" />
           </Button>
@@ -506,11 +550,11 @@ pagsasanayDate: draft.pagsasanayDate || undefined,
           setStartOpen(next)
           if (!next) dismissNewSuguan()
         }}
-        suguan={suguanList}
+        suguan={builderSuguanList}
         onStartNew={() => {
           setEditingId(null)
           setLoadedKey('__new__')
-          setDraft(createEmptyDraft(voices, scheduleCategories, pagsambaId))
+          setDraft(createEmptyDraft(voices, scheduleCategories, pagsambaId, choir))
           setStep(0)
           setStartOpen(false)
           clearBuilderReturnPage()

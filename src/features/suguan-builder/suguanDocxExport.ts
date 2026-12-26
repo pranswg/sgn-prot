@@ -16,10 +16,12 @@ import {
   eventTypeLabel,
   extraOccasionSheetHeading,
   formatEventDate,
+  isPnkSuguan,
   resolveSignatureNames,
   suguanFileName,
   suguanSheetTitle,
 } from '@/lib/suguanUtils'
+import { createPnkSuguanDocxBlob } from './pnkSuguanDocxExport'
 
 function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -47,6 +49,9 @@ export async function createSuguanDocxBlob(
   members: SheetMembers[],
   docFormat?: SuguanDocFormat | null,
 ): Promise<Blob> {
+  if (isPnkSuguan(suguan)) {
+    return createPnkSuguanDocxBlob(suguan, members, docFormat)
+  }
   const {
     AlignmentType,
     BorderStyle,

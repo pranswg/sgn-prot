@@ -8,9 +8,11 @@ import type {
   SuguanEvent,
   SuguanGroup,
   SuguanScheduleSection,
+  ExtraOccasionOrganistaAssignment,
   ServiceType,
   VoicePosition,
 } from '@/core/types/suguan'
+import type { Choir } from '@/core/types/member'
 import { defaultCapacities } from '@/core/constants/serviceTypes'
 import { OIC_DUTY_ROLE_ID } from '@/core/constants/dutyRoles'
 import { firstDateKey, isDateKey } from '@/lib/phDate'
@@ -45,6 +47,10 @@ export interface SuguanDraft {
   /** Blank rows printed under each schedule; 0 prints none. */
   writeInRows: number
   destinadoName: string
+  /** Owning choir of a Choir Suguan. Absent means AWS. */
+  choir?: Choir
+  /** PNK sheet ORGANIST rows, keyed by schedule id. */
+  organistaAssignments: Record<string, ExtraOccasionOrganistaAssignment[]>
   copiedFromId?: string | null
 }
 
@@ -136,6 +142,7 @@ export function createEmptyDraft(
   voices: VoicePosition[],
   categories: WorshipScheduleCategories = DEFAULT_SCHEDULE_CATEGORIES,
   serviceTypeId: string = preferredServiceTypeId(),
+  choir: Choir = 'aws',
 ): SuguanDraft {
   const coverage = defaultCoverage()
   return {
@@ -154,6 +161,8 @@ export function createEmptyDraft(
     dutyRoles: [],
     writeInRows: 0,
     destinadoName: '',
+    choir: choir === 'pnk' ? 'pnk' : undefined,
+    organistaAssignments: {},
   }
 }
 
@@ -252,6 +261,8 @@ export function createDraftFromSuguan(
     dutyRoles: expandOicDutyRoles(suguan),
     writeInRows: suguan.writeInRows ?? 0,
     destinadoName: suguan.destinadoName ?? '',
+    choir: suguan.choir === 'pnk' ? 'pnk' : undefined,
+    organistaAssignments: suguan.organistaAssignments ?? {},
     copiedFromId: suguan.copiedFromId,
   }
 }
@@ -339,6 +350,8 @@ export function buildPreviewSuguan(draft: SuguanDraft): Suguan {
     dutyRoles: draft.dutyRoles,
     writeInRows: draft.writeInRows,
     destinadoName: draft.destinadoName,
+    choir: draft.choir,
+    organistaAssignments: draft.organistaAssignments,
     copiedFromId: draft.copiedFromId ?? undefined,
     createdAt: '',
     updatedAt: '',

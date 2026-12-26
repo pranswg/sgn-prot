@@ -16,7 +16,8 @@ import { exportSuguanExcel } from '@/lib/suguanExport'
 import { cn } from '@/lib/utils'
 import { useMemberStore } from '@/store/memberStore'
 import { useSettingsStore } from '@/store/settingsStore'
-import { membersOf } from '@/lib/choirs'
+import { membersOf, pnkVoiceOptions } from '@/lib/choirs'
+import type { Choir } from '@/core/types/member'
 import { useExportPreview } from '@/hooks/useExportPreview'
 import { useAsyncAction } from '@/hooks/useAsyncAction'
 import { openPdfPreviewWindow, showPdfPreview } from '@/lib/pdfPreview'
@@ -27,20 +28,25 @@ import { buildPreviewSuguan, saveBlockers, totalAssigned, type SuguanDraft } fro
 
 interface PreviewStepProps {
   draft: SuguanDraft
+  choir?: Choir
   onSave: () => void
   isExisting: boolean
 }
 
 export function PreviewStep({
   draft,
+  choir = 'aws',
   onSave,
   isExisting,
 }: PreviewStepProps) {
   const allMembers = useMemberStore((s) => s.members)
-  const members = useMemo(() => membersOf(allMembers, 'aws'), [allMembers])
+  const members = useMemo(() => membersOf(allMembers, choir), [allMembers, choir])
   const allVoices = useSettingsStore((s) => s.allVoices)
   const allServiceTypes = useSettingsStore((s) => s.allServiceTypes)
-  const voices = allVoices()
+  const voices = useMemo(() => {
+    const list = allVoices()
+    return choir === 'pnk' ? pnkVoiceOptions(list) : list
+  }, [allVoices, choir])
 
   const preview = useMemo(() => buildPreviewSuguan(draft), [draft])
   const blockers = useMemo(() => saveBlockers(draft), [draft])

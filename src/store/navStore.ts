@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { DirectoryStartView } from '@/lib/memberDirectory'
+import type { Choir } from '@/core/types/member'
 
 export type Page =
   | 'dashboard'
@@ -18,6 +19,8 @@ export type Page =
   | 'pnk-attendance'
   | 'pnk-trainees'
   | 'pnk-members-history'
+  | 'pnk-suguan-builder'
+  | 'pnk-suguan-history'
   | 'settings'
   | 'administration'
 
@@ -93,14 +96,15 @@ interface NavState {
   openMemberHistoryDetail: (memberId: string) => void
   /** Reads and clears the one-shot `selectedHistoryMemberId` flag. */
   consumeSelectedHistoryMemberId: () => string | null
-  startNewSuguan: () => void
+  /** Opens a blank builder for the chosen choir (AWS by default). */
+  startNewSuguan: (choir?: Choir) => void
   /** Returns to `builderReturnPage`, or `null` if there is nowhere to go back to. */
   dismissNewSuguan: () => Page | null
   /** Forgets the remembered return page once the user has committed to a draft. */
   clearBuilderReturnPage: () => void
-  editSuguanInBuilder: (id: string) => void
+  editSuguanInBuilder: (id: string, choir?: Choir) => void
   /** Open the builder seeded from a saved Suguan, detached so Save creates a new one. */
-  copySuguanAsNew: (id: string) => void
+  copySuguanAsNew: (id: string, choir?: Choir) => void
   /** Open the Organist Suguan maker loaded with a saved record. */
   editOrganistaSuguan: (id: string) => void
   editExtraOccasionSuguan: (id: string) => void
@@ -110,6 +114,13 @@ interface NavState {
   setExtraOccasionMode: (mode: ExtraOccasionMode) => void
   /** Open a saved Multiple Extra Occasion planning session. */
   openExtraOccasionBatch: (id: string) => void
+}
+
+/** Both builder pages hold an in-memory draft and arm the return page. */
+const BUILDER_PAGES: readonly Page[] = ['suguan-builder', 'pnk-suguan-builder']
+
+function builderPageFor(choir?: Choir): Page {
+  return choir === 'pnk' ? 'pnk-suguan-builder' : 'suguan-builder'
 }
 
 export const useNavStore = create<NavState>()(
@@ -150,9 +161,7 @@ export const useNavStore = create<NavState>()(
           // bottom nav, and the breadcrumb all route through here, not through
           // `startNewSuguan`, so this has to handle the origin too.
           builderReturnPage:
-            page === 'suguan-builder' && s.page !== 'suguan-builder'
-              ? s.page
-              : null,
+            BUILDER_PAGES.includes(page) && s.page !== page ? s.page : null,
           // A plain navigation must not re-apply a KPI card's filtered view.
           directoryStart: null,
         })),
@@ -219,10 +228,11 @@ export const useNavStore = create<NavState>()(
         navigate('members-history')
         return selectedHistoryMemberId
       },
-      startNewSuguan: () => {
+      startNewSuguan: (choir = 'aws') => {
         const { page } = get()
+        const target = builderPageFor(choir)
         set({
-          page: 'suguan-builder',
+          page: target,
           builderSuguanId: null,
           organistaSuguanId: null,
           extraOccasionSuguanId: null,
@@ -234,13 +244,13 @@ export const useNavStore = create<NavState>()(
           selectedHistoryMemberId: null,
           // Already in the builder means this is a deliberate "start over", not a
           // jump from elsewhere, so there is no origin worth returning to.
-          builderReturnPage: page === 'suguan-builder' ? null : page,
+          builderReturnPage: page === target ? null : page,
           directoryStart: null,
         })
       },
       dismissNewSuguan: () => {
         const { builderReturnPage } = get()
-        if (!builderReturnPage || builderReturnPage === 'suguan-builder') {
+        if (!builderReturnPage || BUILDER_PAGES.includes(builderReturnPage)) {
           set({ builderReturnPage: null, directoryStart: null })
           return null
         }
@@ -252,9 +262,9 @@ export const useNavStore = create<NavState>()(
         return builderReturnPage
       },
       clearBuilderReturnPage: () => set({ builderReturnPage: null }),
-      editSuguanInBuilder: (id) =>
+      editSuguanInBuilder: (id, choir = 'aws') =>
         set({
-          page: 'suguan-builder',
+          page: builderPageFor(choir),
           builderSuguanId: id,
           copySuguanId: null,
           organistaSuguanId: null,
@@ -267,9 +277,9 @@ export const useNavStore = create<NavState>()(
           builderReturnPage: null,
           directoryStart: null,
         }),
-      copySuguanAsNew: (id) =>
+      copySuguanAsNew: (id, choir = 'aws') =>
         set({
-          page: 'suguan-builder',
+          page: builderPageFor(choir),
           builderSuguanId: null,
           copySuguanId: id,
           organistaSuguanId: null,
@@ -372,7 +382,7 @@ export const useNavStore = create<NavState>()(
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<NavState>
         const page =
-          saved.page && saved.page !== 'suguan-builder'
+          saved.page && !BUILDER_PAGES.includes(saved.page)
             ? saved.page
             : current.page
         return {

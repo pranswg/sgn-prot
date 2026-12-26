@@ -111,7 +111,7 @@ export function canAccessPage(
       hasPermission(account, permission, rolePermissions),
     )
   }
-  if (page === 'suguan-builder') {
+  if (page === 'suguan-builder' || page === 'pnk-suguan-builder') {
     return (
       hasPermission(account, 'create-suguan', rolePermissions) ||
       hasPermission(account, 'edit-suguan', rolePermissions)
@@ -144,6 +144,7 @@ export function canAccessPage(
     'organista-suguan-maker': 'create-suguan',
 
     'suguan-history': 'view-suguan',
+    'pnk-suguan-history': 'view-suguan',
     'suguan-detail': 'view-suguan',
     'admin-users': 'manage-users',
     'admin-roles': 'manage-roles',

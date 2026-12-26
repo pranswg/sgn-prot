@@ -73,8 +73,7 @@ export const SIDEBAR_METRICS = {
  * these by page, so a label or icon is only ever declared once.
  *
  * The AWS labels carry the choir name because the sidebar now reads as two
- * choirs rather than one. PNK has its own three lists; its Suguan group lands
- * with the PNK Suguan feature.
+ * choirs rather than one. PNK has its own lists and its own Suguan group.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', page: 'dashboard', icon: LayoutDashboard },
@@ -102,11 +101,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'PNK Master List', page: 'pnk-master-list', icon: Users },
   { label: 'PNK Attendance', page: 'pnk-attendance', icon: CalendarCheck },
   { label: 'PNK Nagsasanay', page: 'pnk-trainees', icon: GraduationCap },
-  {
-    label: 'PNK Members History',
+    { label: 'PNK Members History',
     page: 'pnk-members-history',
     icon: ArchiveRestore,
   },
+  {
+    label: 'PNK Choir Suguan',
+    page: 'pnk-suguan-builder',
+    icon: CalendarPlus,
+  },
+  { label: 'PNK Suguan History', page: 'pnk-suguan-history', icon: History },
   { label: 'Settings', page: 'settings', icon: Settings },
   { label: 'Administration', page: 'administration', icon: ShieldCheck },
 ]
@@ -134,6 +138,10 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       'pnk-trainees',
       'pnk-members-history',
     ],
+  },
+  {
+    label: 'PNK Suguan',
+    pages: ['pnk-suguan-builder', 'pnk-suguan-history'],
   },
   { label: 'System', pages: ['settings', 'administration'] },
 ]

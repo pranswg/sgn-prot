@@ -328,7 +328,7 @@ export function DashboardPage() {
               <UserPlus className="size-4" />
               Manage Members
             </Button>
-            <Button onClick={startNewSuguan}>
+            <Button onClick={() => startNewSuguan('aws')}>
               <CalendarPlus className="size-4" />
               New Suguan
             </Button>

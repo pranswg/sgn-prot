@@ -334,7 +334,7 @@ migration function. **UI-only changes must not change a persisted shape.**
 | Store | localStorage key | version |
 | --- | --- | --- |
 | `memberStore.ts` | `choir-members` | 8 |
-| `suguanStore.ts` | `choir-suguan` | 8 |
+| `suguanStore.ts` | `choir-suguan` | 9 |
 | `settingsStore.ts` | `choir-settings` | 3 |
 | `assignmentPresetStore.ts` | `choir-assignment-presets` | 1 |
 | `sidebarStore.ts` | `sidebarExpanded` | 1 |
@@ -389,8 +389,11 @@ change. There is no router, so `page` is the entire navigation model, and the
   open-record targets (`builderSuguanId`,
   `organistaSuguanId`, `extraOccasionSuguanId`) are deliberately **not** persisted,
   so a reload cannot re-open a dialog or replay a filtered directory. The
-  rehydrate `merge` also drops a persisted `suguan-builder` page to the dashboard,
-  because the builder's draft is in-memory and would come back empty.
+  rehydrate `merge` also drops a persisted `suguan-builder` or `pnk-suguan-builder`
+  page to the dashboard, because the builder's draft is in-memory and would come
+  back empty. Both builder pages arm `builderReturnPage`; `startNewSuguan`,
+  `editSuguanInBuilder` and `copySuguanAsNew` take an optional choir and land on
+  the matching builder.
 
 `StartModeDialog` receives the whole `suguan` list just to populate its copy
 list, and it is not keyed by page, so `SuguanBuilderPage` resets `startOpen`
@@ -448,8 +451,29 @@ counts, pickers and the Members History archive all read one pool at a time.
   **Choir filter** (`AWS` default, `PNK`), drawn only while the pool holds more
   than one choir (`choirsPresent`), which is why the builder — an AWS-only pool
   — still shows no choir control. The same pooled list feeds the exports, so a
-  PNK singer resolves to their full name on the sheet. PNK has no Choir Suguan
-  sheet yet — it waits on a reference layout, so do not invent one.
+  PNK singer resolves to their full name on the sheet. The PNK Choir Suguan
+  builder is not an exception: it is its own page (`pnk-suguan-builder`, with
+  `pnk-suguan-history`) that reuses `SuguanBuilderPage` with `choir="pnk"`, so
+  it reads only `membersOf(allMembers, 'pnk')` and its own `isPnkSuguan` pool
+  for the builder and the Start / copy list. The two choirs stay sealed.
+- **PNK Choir Suguan prints Girls and Boys side by side.** A PNK record is
+  stored in the same `choir-suguan` store with `choir: 'pnk'` (absent = AWS) and
+  optional `organistaAssignments` (organista + reserve per schedule, like an
+  Extra Occasion's). For PNK only, `SuguanBuilderPage`, `AssignmentWorkspace`
+  and `PreviewStep` keep both genders and narrow voices to `pnkVoiceOptions`,
+  and the `DutyRolesPanel` organista picker appears (organist rows, not the AWS
+  sheet's voice table). The sheet itself is isolated in `src/lib/pnkSuguanExport.ts`
+  (`computePnkSuguanLayout`, `buildPnkSections`, `buildPnkOrganistRows`,
+  `resolvePnkSignatureNames`): title `PNK Choir Suguan`, a `PETSA / ORAS` meta
+  line (Date, Day, Time), a six-column table `Blg. | Girls | Lagda ng
+  Pagtanggap | Blg. | Boys | Lagda ng Pagtanggap` with independent 1-based
+  numbering and blank rows to align, an `ORGANIST` band (never `BINHI`), and a
+  2x2 signature grid (`OIC PNK Mang-aawit`, `Pangulong Mang-aawit`,
+  `Destinado ng Lokal`; there is no Tagapagturo field). Preview
+  (`PnkSuguanSheetPage.tsx`), PDF (`pnkSuguanPdfExport.tsx`), Word
+  (`pnkSuguanDocxExport.ts`) and Excel (`pnkSuguanExcel.ts`) all read that one
+  layout. `suguanPdfExport.tsx`, `suguanDocxExport.ts` and
+  `createSuguanExcelBlob` branch to it when `isPnkSuguan` is true.
 - **PNK has three voices, chosen by name from Settings.** A PNK member is one of
   the configured **Soprano 1, Soprano 2, or Alto**; `pnkVoiceOptions`
   (`src/lib/choirs.ts`) matches those names case- and punctuation-insensitively
@@ -1095,7 +1119,9 @@ by `exportNaming.test.ts`:
   Suguan renderer and by Suguan History) is `{Women|Men|Mixed} Choir Suguan`,
   then the coverage token from `coverageExportLabel` — `Midweek`, `Weekend`, or
   `One Week` — when the record has a coverage template (legacy records without
-  one simply omit it), then ` - {Service}` when the service type is known.
+  one simply omit it), then ` - {Service}` when the service type is known. A
+  PNK record leads with `PNK Choir Suguan` instead of the gender word:
+  `PNK Choir Suguan - One Week - Pagsamba - …`.
 - Extra Occasion names lead with the Pagtupad date in `Dec 12, 2026` form:
   `Dec 12, 2026 Wedding Suguan` (blank name → `Dec 12, 2026 Extra Occasion
   Suguan`; no date → prefix omitted). `extraOccasionExportDocumentName`

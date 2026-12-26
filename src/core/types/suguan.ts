@@ -1,3 +1,5 @@
+import type { Choir } from '@/core/types/member'
+
 export interface VoicePosition {
   id: string
   name: string
@@ -195,6 +197,13 @@ export interface Suguan {
    * on paper. The Choir builder sets it; an Extra Occasion never prints any.
    */
   writeInRows?: number
+  /** Owning choir of a Choir Suguan. Absent means AWS (like `choirOf`). */
+  choir?: Choir
+  /**
+   * The PNK sheet's ORGANIST rows, keyed by schedule id like an Extra
+   * Occasion's organista assignments. Only the PNK Choir Suguan uses it.
+   */
+  organistaAssignments?: Record<string, ExtraOccasionOrganistaAssignment[]>
   extraOccasion?: ExtraOccasionSuguanConfig
   /**
    * The planning session (batch) this Extra Occasion belongs to. The inverse —

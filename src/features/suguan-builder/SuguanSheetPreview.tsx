@@ -1,8 +1,13 @@
 import type { Suguan, SuguanDocFormat } from '@/core/types/suguan'
-import { normalizeDocFormat, resolveFontSizePreset } from '@/lib/suguanUtils'
+import {
+  isPnkSuguan,
+  normalizeDocFormat,
+  resolveFontSizePreset,
+} from '@/lib/suguanUtils'
 import type { SheetMembers } from '@/lib/suguanExport'
 import { cn } from '@/lib/utils'
 import { SuguanSheetPage } from './SuguanSheetPage'
+import { PnkSuguanPreview } from './PnkSuguanSheetPage'
 import { useSuguanSheetReadout } from './useSuguanSheetReadout'
 
 interface SuguanSheetPreviewProps {
@@ -15,7 +20,21 @@ interface SuguanSheetPreviewProps {
 const REFERENCE_PREVIEW_WIDTH_PX = 900
 const REFERENCE_PAPER_WIDTH_MM = 215.9
 
-export function SuguanSheetPreview({
+export function SuguanSheetPreview(props: SuguanSheetPreviewProps) {
+  if (isPnkSuguan(props.suguan)) {
+    return (
+      <PnkSuguanPreview
+        suguan={props.suguan}
+        members={props.members}
+        docFormat={props.docFormat}
+        className={props.className}
+      />
+    )
+  }
+  return <AwsSuguanSheetPreview {...props} />
+}
+
+function AwsSuguanSheetPreview({
   suguan,
   members,
   docFormat,

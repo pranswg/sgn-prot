@@ -14,6 +14,7 @@ import {
   eventTypeLabel,
   formatEventDate,
   groupLabel,
+  isPnkSuguan,
   normalizeDocFormat,
   normalizeWriteInRows,
   resolveFontSizePreset,
@@ -22,6 +23,7 @@ import {
   suguanSheetTitle,
   type FontSizePreset,
 } from '@/lib/suguanUtils'
+import { createPnkSuguanExcelBlob } from '@/lib/pnkSuguanExcel'
 
 export const EXTRA_OCCASION_FILL = '#FFF2CC'
 const PAGSASANAY_FILL = EXTRA_OCCASION_FILL.slice(1)
@@ -659,6 +661,9 @@ export async function createSuguanExcelBlob(
   members: SheetMembers[],
   docFormat?: SuguanDocFormat | null,
 ) {
+  if (isPnkSuguan(suguan)) {
+    return createPnkSuguanExcelBlob(suguan, members, docFormat)
+  }
   const ExcelJS = (await import('exceljs')).default
   const workbook = new ExcelJS.Workbook()
   const period =

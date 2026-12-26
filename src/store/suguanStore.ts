@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { nanoid } from 'nanoid'
 import type { ExtraOccasionSuguanConfig, Suguan, SuguanAssignment, SuguanDutyRole, SuguanEvent, SuguanGroup, SuguanDocFormat, SuguanCoverage, SuguanScheduleSection } from '@/core/types/suguan'
+import type { Choir } from '@/core/types/member'
 import { defaultCapacities } from '@/core/constants/serviceTypes'
 import { deleteAllRows, deleteRow, upsertRow } from '@/api/db'
 import { persist as persistWrite } from '@/lib/writeThrough'
@@ -24,6 +25,8 @@ export interface SuguanConfigInput {
   dutyRoles?: SuguanDutyRole[]
   destinadoName?: string
   writeInRows?: number
+  choir?: Choir
+  organistaAssignments?: Suguan['organistaAssignments']
   extraOccasion?: ExtraOccasionSuguanConfig
   /** Links an Extra Occasion to its Multiple planning session, if any. */
   extraOccasionBatchId?: string
@@ -252,7 +255,7 @@ export const useSuguanStore = create<SuguanState>()(
     }),
     {
       name: 'choir-suguan',
-      version: 8,
+      version: 9,
       migrate: (persisted) => {
         const state = (persisted ?? {}) as Pick<SuguanState, 'suguan'>
         const list = Array.isArray(state.suguan) ? state.suguan : []

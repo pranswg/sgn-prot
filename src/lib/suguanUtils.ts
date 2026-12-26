@@ -534,6 +534,11 @@ export function normalizeSuguan(
     coverage: normalizeCoverage(suguan.coverage),
     docFormat: normalizeDocFormat(suguan.docFormat),
     writeInRows: normalizeWriteInRows(suguan.writeInRows) || undefined,
+    choir: suguan.choir === 'pnk' ? 'pnk' : undefined,
+    organistaAssignments:
+      suguan.organistaAssignments && typeof suguan.organistaAssignments === 'object'
+        ? suguan.organistaAssignments
+        : undefined,
   }
 }
 
@@ -547,6 +552,9 @@ export function normalizeSchedules(suguan: Suguan): SuguanScheduleSection[] {
       scheduleDay: s.scheduleDay || '',
       scheduleTime: s.scheduleTime || '',
       scheduleDate: s.scheduleDate,
+      description: s.description,
+      headingType: s.headingType,
+      pageBreakBefore: s.pageBreakBefore,
       assignments: Array.isArray(s.assignments) ? s.assignments : [],
     }))
   }
@@ -620,6 +628,11 @@ export function isPagsambaSuguan(suguan: Suguan): boolean {
   )
 }
 
+/** True for a saved PNK Choir Suguan; every other record belongs to AWS. */
+export function isPnkSuguan(suguan: Pick<Suguan, 'choir'>): boolean {
+  return suguan.choir === 'pnk'
+}
+
 export function suguanTitle(suguan: Suguan): string {
   const phrase =
     suguan.coverage?.template === 'midweek-2w'
@@ -639,6 +652,9 @@ export function groupLabel(group: SuguanGroup): string {
 export function suguanSheetTitle(suguan: Suguan): string {
   if (suguan.extraOccasion) {
     return 'EXTRA OCCASION SUGUAN'
+  }
+  if (isPnkSuguan(suguan)) {
+    return 'PNK Choir Suguan'
   }
   return `${suguanTitle(suguan)} ${groupLabel(suguan.group)}`
 }
@@ -750,7 +766,11 @@ export function suguanFileName(
       ext,
     )
   }
-  const parts = [`${suguanExportGroupLabel(suguan.group)} Suguan`]
+  const parts = [
+    isPnkSuguan(suguan)
+      ? 'PNK Choir Suguan'
+      : `${suguanExportGroupLabel(suguan.group)} Suguan`,
+  ]
   const coverage = coverageExportLabel(suguan.coverage?.template)
   if (coverage) parts.push(coverage)
   const service = serviceTypeLabel(suguan)

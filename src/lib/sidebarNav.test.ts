@@ -42,6 +42,8 @@ const ALL_PAGES = [
   'pnk-attendance',
   'pnk-trainees',
   'pnk-members-history',
+  'pnk-suguan-builder',
+  'pnk-suguan-history',
   'settings',
   'administration',
 ] as const
@@ -77,7 +79,7 @@ test('resolvedNavGroups preserves group order and item order', () => {
   const resolved = resolvedNavGroups()
   assert.deepEqual(
     resolved.map((g) => g.label),
-    ['Overview', 'AWS Choir', 'AWS Suguan', 'PNK Choir', 'System'],
+    ['Overview', 'AWS Choir', 'AWS Suguan', 'PNK Choir', 'PNK Suguan', 'System'],
   )
   assert.deepEqual(
     resolved.map((g) => g.items.map((i) => i.label)),
@@ -101,6 +103,7 @@ test('resolvedNavGroups preserves group order and item order', () => {
         'PNK Nagsasanay',
         'PNK Members History',
       ],
+      ['PNK Choir Suguan', 'PNK Suguan History'],
       ['Settings', 'Administration'],
     ],
   )

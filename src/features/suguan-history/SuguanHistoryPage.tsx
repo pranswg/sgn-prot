@@ -60,7 +60,9 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { useMemberStore } from '@/store/memberStore'
 import { formatDate } from '@/lib/format'
 import { exportSuguanExcel } from '@/lib/suguanExport'
-import { suguanFileName } from '@/lib/suguanUtils'
+import { isPnkSuguan, suguanFileName } from '@/lib/suguanUtils'
+import type { Choir } from '@/core/types/member'
+import { exportSuguanDocx } from '@/features/suguan-builder/suguanDocxExport'
 import { exportFileName } from '@/lib/exportNaming'
 import { exportSuguanPdf } from '@/features/suguan-builder/suguanPdfExport'
 import { buildOrganistaSuguanPdf } from '@/features/organista-suguan-maker/organistaSuguanPdf'
@@ -116,7 +118,9 @@ function createdAtTime(value: string): string {
       }).format(date)
 }
 
-export function SuguanHistoryPage() {
+export function SuguanHistoryPage({
+  choir = 'aws',
+}: { choir?: Choir } = {}) {
   const suguan = useSuguanStore((state) => state.suguan)
   const deleteSuguan = useSuguanStore((state) => state.deleteSuguan)
   const deleteManySuguan = useSuguanStore((state) => state.deleteMany)
@@ -168,11 +172,15 @@ export function SuguanHistoryPage() {
   const batchName = (id: string) =>
     batches.find((batch) => batch.id === id)?.name ?? 'Planning session'
   const historyItems: HistoryItem[] = [
-    ...suguan.map((record) => ({
-      kind: 'suguan' as const,
-      key: `suguan:${record.id}`,
-      record,
-    })),
+    ...suguan
+      .filter((record) =>
+        choir === 'pnk' ? isPnkSuguan(record) : !isPnkSuguan(record),
+      )
+      .map((record) => ({
+        kind: 'suguan' as const,
+        key: `suguan:${record.id}`,
+        record,
+      })),
     ...organistaRecords.map((record) => ({
       kind: 'organista' as const,
       key: `organista:${record.id}`,
@@ -301,6 +309,8 @@ export function SuguanHistoryPage() {
         else await exportExtraOccasionPdf(options)
       } else if (kind === 'excel') {
         await exportSuguanExcel(record, members, record.docFormat, fileName)
+      } else if (kind === 'docx') {
+        await exportSuguanDocx(record, members, record.docFormat, fileName)
       } else {
         await exportSuguanPdf(record, members, record.docFormat, undefined, 'download', fileName)
       }
@@ -403,7 +413,13 @@ export function SuguanHistoryPage() {
             (count, assignments) => count + assignments.length,
             0,
           )
-        : item.record.assignments.length
+        : item.record.assignments.length +
+          (isPnkSuguan(item.record)
+            ? Object.values(item.record.organistaAssignments ?? {}).reduce(
+                (count, assignments) => count + assignments.length,
+                0,
+              )
+            : 0)
       : item.record.services.reduce(
           (count, service) =>
             count +
@@ -457,7 +473,7 @@ export function SuguanHistoryPage() {
               </Button>
             )}
             {canCreateSuguan && (
-              <Button onClick={startNewSuguan}>
+              <Button onClick={() => startNewSuguan(choir)}>
                 <CalendarPlus className="size-4" />
                 New Suguan
               </Button>
@@ -638,7 +654,7 @@ export function SuguanHistoryPage() {
                             onClick={() =>
                               item.record.extraOccasion
                                 ? editExtraOccasionSuguan(item.record.id)
-                                : editSuguanInBuilder(item.record.id)
+                                : editSuguanInBuilder(item.record.id, choir)
                             }
                           >
                             <Pencil className="size-4" />
@@ -692,7 +708,8 @@ export function SuguanHistoryPage() {
                                       label: 'Export PDF',
                                       format: 'pdf',
                                     },
-                                    ...(item.record.extraOccasion
+                                    ...(item.record.extraOccasion ||
+                                    isPnkSuguan(item.record)
                                       ? [
                                           {
                                             id: 'word',

@@ -100,11 +100,15 @@ function CurrentPage() {
     case 'organista-suguan-maker':
       return <OrganistaSuguanMakerPage />
     case 'suguan-builder':
-      return <SuguanBuilderPage />
+      return <SuguanBuilderPage choir="aws" />
+    case 'pnk-suguan-builder':
+      return <SuguanBuilderPage choir="pnk" />
     case 'extra-occasion-suguan':
       return <ExtraOccasionSuguanPage />
     case 'suguan-history':
-      return <SuguanHistoryPage />
+      return <SuguanHistoryPage choir="aws" />
+    case 'pnk-suguan-history':
+      return <SuguanHistoryPage choir="pnk" />
     case 'suguan-detail':
       return <SuguanDetailPage />
     case 'settings':
@@ -216,6 +220,18 @@ const PAGE_META: Record<
     groupTarget: 'suguan-builder',
     title: 'Suguan Detail',
     subtitle: 'Review a saved Suguan schedule and its assignments.',
+  },
+  'pnk-suguan-builder': {
+    group: 'PNK Suguan',
+    groupTarget: 'pnk-suguan-builder',
+    title: 'PNK Choir Suguan',
+    subtitle: 'Build PNK worship service schedules, assignments, and duty roles.',
+  },
+  'pnk-suguan-history': {
+    group: 'PNK Suguan',
+    groupTarget: 'pnk-suguan-builder',
+    title: 'PNK Suguan History',
+    subtitle: 'Review, print, and export past PNK Suguan documents.',
   },
   settings: {
     group: 'System',

@@ -43,11 +43,14 @@ import { useAssignmentPresetStore } from '@/store/assignmentPresetStore'
 import { useWorshipScheduleCategories } from '@/store/worshipScheduleStore'
 import { formatDateKey } from '@/lib/phDate'
 import { totalAssigned, type SuguanDraft } from './builderState'
+import { pnkEventsFromSections, pnkSchedules } from '@/lib/pnkSchedules'
+import type { Choir } from '@/core/types/member'
 import { cn } from '@/lib/utils'
 
 interface SchedulesStepProps {
   draft: SuguanDraft
   patch: (p: Partial<SuguanDraft>) => void
+  choir?: Choir
 }
 
 /** Human-readable worship block for a suggested schedule, derived from its time. */
@@ -81,7 +84,8 @@ function includedDetailFor(
   )
 }
 
-export function SchedulesStep({ draft, patch }: SchedulesStepProps) {
+export function SchedulesStep({ draft, patch, choir }: SchedulesStepProps) {
+  const isPnk = choir === 'pnk' || draft.choir === 'pnk'
   const presets = useAssignmentPresetStore((s) => s.presets)
   const scheduleCategories = useWorshipScheduleCategories()
   const [customOpen, setCustomOpen] = useState(false)
@@ -103,12 +107,13 @@ export function SchedulesStep({ draft, patch }: SchedulesStepProps) {
   const [editDescription, setEditDescription] = useState('')
 
   const suggested = useMemo<WorshipSchedule[]>(() => {
+    if (isPnk) return pnkSchedules(scheduleCategories)
     if (draft.coverage?.template === 'midweek-2w')
       return [...scheduleCategories.midweek]
     if (draft.coverage?.template === 'weekend-2w')
       return [...scheduleCategories.weekend]
     return [...allSchedulesOf(scheduleCategories)]
-  }, [draft.coverage?.template, scheduleCategories])
+  }, [draft.coverage?.template, scheduleCategories, isPnk])
 
   const addedKeys = useMemo(
     () =>
@@ -188,6 +193,21 @@ export function SchedulesStep({ draft, patch }: SchedulesStepProps) {
     clearCustom()
     closeCustom()
     toast.success(`Added ${label}.`)
+  }
+
+  /** PNK only: each detected schedule carries its own hand-entered Pagsasanay date. */
+  const setPagsasanay = (sectionId: string, value: string) => {
+    const schedules = draft.schedules.map((s) =>
+      s.id === sectionId
+        ? { ...s, pagsasanayDate: value || undefined }
+        : s,
+    )
+    patch({
+      schedules,
+      events: pnkEventsFromSections(schedules),
+      pagsasanayDate:
+        schedules.find((s) => s.pagsasanayDate)?.pagsasanayDate ?? '',
+    })
   }
 
   const removeSchedule = (id: string) => {
@@ -334,6 +354,22 @@ export function SchedulesStep({ draft, patch }: SchedulesStepProps) {
                         <span className="block truncate text-[11px] text-muted-foreground">
                           {detail}
                         </span>
+                        {isPnk && (
+                          <span className="mt-2 flex items-center gap-2">
+                            <span className="text-[11px] font-medium text-muted-foreground">
+                              Pagsasanay date
+                            </span>
+                            <Input
+                              type="date"
+                              aria-label={`Pagsasanay date for ${section.scheduleLabel} ${section.scheduleDate ?? ''}`}
+                              className="h-8 w-auto px-2 py-1 text-xs"
+                              value={section.pagsasanayDate ?? ''}
+                              onChange={(e) =>
+                                setPagsasanay(section.id, e.target.value)
+                              }
+                            />
+                          </span>
+                        )}
                       </span>
                       <span className="flex shrink-0 items-center gap-1">
                         <Badge className="shrink-0 bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
@@ -379,7 +415,7 @@ export function SchedulesStep({ draft, patch }: SchedulesStepProps) {
                     </div>
                   )
                 })}
-                {suggested
+                {!isPnk && suggested
                   .filter((sched) => !addedKeys.has(sched.id))
                   .map((sched) => {
                     const preset = findPresetByKey(presets, sched.id)
@@ -413,16 +449,18 @@ export function SchedulesStep({ draft, patch }: SchedulesStepProps) {
                     )
                   })}
               </div>
-              <div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setCustomOpen(true)}
-                >
-                  <Plus className="size-4" />
-                  Add custom schedule
-                </Button>
-              </div>
+              {!isPnk && (
+                <div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setCustomOpen(true)}
+                  >
+                    <Plus className="size-4" />
+                    Add custom schedule
+                  </Button>
+                </div>
+              )}
             </div>
 
             {scheduleCount > 0 && (
@@ -558,14 +596,44 @@ export function SchedulesStep({ draft, patch }: SchedulesStepProps) {
               {suggested.map((sched) => suggestedCard(sched, addedKeys.has(sched.id)))}
             </div>
 
-            <Button
-              variant="outline"
-              className="w-full border-primary/20 bg-brand-navy-soft/70 py-2.5 text-brand-navy-deep hover:bg-brand-navy-soft"
-              onClick={() => setCustomSheetOpen(true)}
-            >
-              <Plus className="size-4" />
-              Add Custom Schedule
-            </Button>
+            {!isPnk && (
+              <Button
+                variant="outline"
+                className="w-full border-primary/20 bg-brand-navy-soft/70 py-2.5 text-brand-navy-deep hover:bg-brand-navy-soft"
+                onClick={() => setCustomSheetOpen(true)}
+              >
+                <Plus className="size-4" />
+                Add Custom Schedule
+              </Button>
+            )}
+
+            {isPnk && scheduleCount > 0 && (
+              <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-background p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Pagsasanay dates
+                </p>
+                {draft.schedules.map((section) => (
+                  <label
+                    key={section.id}
+                    className="flex items-center justify-between gap-2 text-xs"
+                  >
+                    <span className="min-w-0 flex-1 truncate">
+                      {section.scheduleLabel}
+                      {section.scheduleDate
+                        ? ` · ${formatDateKey(section.scheduleDate)}`
+                        : ''}
+                    </span>
+                    <Input
+                      type="date"
+                      aria-label={`Pagsasanay date for ${section.scheduleLabel}`}
+                      className="h-8 w-auto px-2 py-1 text-xs"
+                      value={section.pagsasanayDate ?? ''}
+                      onChange={(e) => setPagsasanay(section.id, e.target.value)}
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
 
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between gap-2 px-1">

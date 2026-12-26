@@ -422,7 +422,7 @@ pagsasanayDate: draft.pagsasanayDate || undefined,
       {/* Step body */}
       {step === 1 ? (
         <div className="min-w-0">
-          <SchedulesStep draft={draft} patch={patch} />
+          <SchedulesStep draft={draft} patch={patch} choir={choir} />
         </div>
       ) : step === 2 ? (
         <div className="min-w-0">
@@ -449,7 +449,7 @@ pagsasanayDate: draft.pagsasanayDate || undefined,
       ) : step === 0 ? (
         // Step 1 comes as its own cards, so it is not wrapped in a second one.
         <div className="min-w-0">
-          <CoverageStep draft={draft} patch={patch} />
+          <CoverageStep draft={draft} patch={patch} choir={choir} />
         </div>
       ) : (
         <div className="min-w-0 rounded-xl border border-border/70 bg-card p-4">

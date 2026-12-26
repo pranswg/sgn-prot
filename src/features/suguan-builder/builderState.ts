@@ -106,8 +106,11 @@ export function stepIndex(id: BuilderStepId): number {
  * clock. The planner treats an empty `startDate` as "nothing to plan yet" and
  * emits no events until a date is entered.
  */
-export function defaultCoverage(): SuguanCoverage {
-  return { template: 'midweek-2w', startDate: '' }
+export function defaultCoverage(choir: Choir = 'aws'): SuguanCoverage {
+  return {
+    template: choir === 'pnk' ? 'one-week' : 'midweek-2w',
+    startDate: '',
+  }
 }
 
 export function groupGendersFor(group: SuguanGroup): ('female' | 'male')[] {
@@ -144,16 +147,16 @@ export function createEmptyDraft(
   serviceTypeId: string = preferredServiceTypeId(),
   choir: Choir = 'aws',
 ): SuguanDraft {
-  const coverage = defaultCoverage()
+  const coverage = defaultCoverage(choir)
   return {
     docFormat: { ...DEFAULT_DOC_FORMAT },
     coverage,
     date: coverage.startDate,
-    time: '19:00',
+    time: choir === 'pnk' ? '08:00' : '19:00',
     serviceTypeId,
     pagsasanayDate: '',
     pagtupadDate: '',
-    group: 'babae',
+    group: choir === 'pnk' ? 'mixed' : 'babae',
     events: generateEventsFromCoverage(coverage, categories),
     voiceCapacities: defaultCapacities(voices),
     assignments: [],
@@ -294,6 +297,21 @@ export function createCopyDraft(
         }
       : null
   const events = coverage ? generateEventsFromCoverage(coverage, categories) : []
+  if (base.choir === 'pnk') {
+    return {
+      ...base,
+      coverage,
+      events: [],
+      date: '',
+      pagsasanayDate: '',
+      pagtupadDate: '',
+      schedules: [],
+      assignments: [],
+      dutyRoles: [],
+      organistaAssignments: {},
+      copiedFromId: source.id,
+    }
+  }
   return {
     ...base,
     coverage,
@@ -388,13 +406,16 @@ export function maxReachableStep(draft: SuguanDraft): number {
 
 export function saveBlockers(draft: SuguanDraft): string[] {
   const blockers: string[] = []
+  const isPnk = draft.choir === 'pnk'
   if (!draft.coverage) blockers.push('Choose a Suguan coverage.')
   if (draft.coverage && !isDateKey(draft.coverage.startDate))
-    blockers.push('Choose a Pagsasanay date.')
-  if (draft.events.length === 0)
+    blockers.push(isPnk ? 'Choose a coverage date.' : 'Choose a Pagsasanay date.')
+  if (!isPnk && draft.events.length === 0)
     blockers.push('No schedule events were generated for this coverage.')
   if (!draft.serviceTypeId) blockers.push('Choose a service type.')
   if (draft.schedules.length === 0) blockers.push('Add at least one worship schedule.')
+  if (isPnk && draft.schedules.some((s) => !isDateKey(s.pagsasanayDate ?? '')))
+    blockers.push('Enter a Pagsasanay date for each schedule.')
   if (totalAssigned(draft) === 0) blockers.push('Assign at least one member.')
   if (!draft.destinadoName.trim())
     blockers.push('Enter the Destinado name in Special Duties.')

@@ -474,6 +474,17 @@ counts, pickers and the Members History archive all read one pool at a time.
   (`pnkSuguanDocxExport.ts`) and Excel (`pnkSuguanExcel.ts`) all read that one
   layout. `suguanPdfExport.tsx`, `suguanDocxExport.ts` and
   `createSuguanExcelBlob` branch to it when `isPnkSuguan` is true.
+- **PNK builder defaults and schedule detection.** A new PNK draft starts on
+  Mixed Choir and offers only `Single Week` (`one-week`) or `One Month`
+  (`one-month`) coverage. The anchor date (week start / month) auto-detects
+  every occurrence of the PNK schedules in that window: the configured Settings
+  schedules whose id, day or label names PNK (`PNK PASALAMAT` Sabado 9:00 AM,
+  `PNK LINGGO` Linggo 8:00 AM in Supabase), falling back to those two defaults
+  when Settings has no PNK row (`src/lib/pnkSchedules.ts`). The Schedules step
+  then asks for a `Pagsasanay date` on each detected occurrence (stored as
+  `SuguanScheduleSection.pagsasanayDate`); saving a PNK Suguan blocks until
+  every schedule has one. There is no custom schedule button for PNK and the
+  AWS `Midweek`/`Weekend`/`One week` templates stay untouched.
 - **PNK has three voices, chosen by name from Settings.** A PNK member is one of
   the configured **Soprano 1, Soprano 2, or Alto**; `pnkVoiceOptions`
   (`src/lib/choirs.ts`) matches those names case- and punctuation-insensitively

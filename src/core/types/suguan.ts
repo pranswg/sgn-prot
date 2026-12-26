@@ -69,6 +69,12 @@ export interface SuguanScheduleSection {
    * it unset and derive dates from the coverage events instead.
    */
   scheduleDate?: string
+  /**
+   * PNK only: the Pagsasanay (rehearsal) date entered by hand for this one
+   * detected schedule occurrence. AWS sections derive their dates from the
+   * coverage events instead.
+   */
+  pagsasanayDate?: string
   description?: string
   headingType?: 'schedule' | 'service' | 'voice'
   /**
@@ -110,7 +116,11 @@ export interface SuguanDocFormat {
   tableSpacingAfterPt?: number
 }
 
-export type SuguanCoverageTemplate = 'midweek-2w' | 'weekend-2w' | 'one-week'
+export type SuguanCoverageTemplate =
+  | 'midweek-2w'
+  | 'weekend-2w'
+  | 'one-week'
+  | 'one-month'
 
 export interface SuguanCoverage {
   template: SuguanCoverageTemplate

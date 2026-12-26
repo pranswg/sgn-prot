@@ -36,12 +36,20 @@ import type {
   SuguanCoverageTemplate,
   SuguanGroup,
 } from '@/core/types/suguan'
+import type { Choir } from '@/core/types/member'
+import {
+  pnkEventsFromSections,
+  pnkScheduleSections,
+  pnkSchedules,
+  scheduleClockTo24h,
+} from '@/lib/pnkSchedules'
 import { DocumentSetupStep } from './DocumentSetupStep'
 import { weekScheduleSections, type SuguanDraft } from './builderState'
 
 interface CoverageStepProps {
   draft: SuguanDraft
   patch: (p: Partial<SuguanDraft>) => void
+  choir?: Choir
 }
 
 /**
@@ -58,6 +66,17 @@ const COVERAGES: {
   { id: 'midweek-2w', label: 'Midweek', meta: '2 weeks' },
   { id: 'weekend-2w', label: 'Weekend', meta: '2 weeks' },
   { id: 'one-week', label: 'One week', meta: '1 week' },
+]
+
+/** PNK coverage is only a single week or a whole month; the builder detects
+ * every PNK schedule occurrence in that window. */
+const PNK_COVERAGES: {
+  id: SuguanCoverageTemplate
+  label: string
+  meta: string
+}[] = [
+  { id: 'one-week', label: 'Single Week', meta: '1 week' },
+  { id: 'one-month', label: 'One Month', meta: '1 month' },
 ]
 
 const CHOIRS: { value: SuguanGroup; label: string; meta: string }[] = [
@@ -108,10 +127,11 @@ function ChoiceButton({
  * under the coverage reads back the schedules it covers, and the printed
  * Pagsasanay/Pagtupad columns appear as chips under the dates they come from.
  */
-export function CoverageStep({ draft, patch }: CoverageStepProps) {
+export function CoverageStep({ draft, patch, choir }: CoverageStepProps) {
+  const isPnk = choir === 'pnk' || draft.choir === 'pnk'
   const fallbackCoverage = useMemo<SuguanCoverage>(
-    () => ({ template: 'midweek-2w', startDate: '' }),
-    [],
+    () => ({ template: isPnk ? 'one-week' : 'midweek-2w', startDate: '' }),
+    [isPnk],
   )
   const coverage = draft.coverage ?? fallbackCoverage
   const scheduleCategories = useWorshipScheduleCategories()
@@ -120,8 +140,11 @@ export function CoverageStep({ draft, patch }: CoverageStepProps) {
   const [documentSetupOpen, setDocumentSetupOpen] = useState(false)
 
   const events = useMemo(
-    () => generateEventsFromCoverage(coverage, scheduleCategories),
-    [coverage, scheduleCategories],
+    () =>
+      isPnk
+        ? pnkEventsFromSections(draft.schedules)
+        : generateEventsFromCoverage(coverage, scheduleCategories),
+    [coverage, scheduleCategories, isPnk, draft.schedules],
   )
 
   /** The auto-suggested Pagtupad date for the currently entered Pagsasanay date. */
@@ -174,6 +197,11 @@ export function CoverageStep({ draft, patch }: CoverageStepProps) {
    * One Week the worship days, since the exact week follows the date.
    */
   const coverageDays = useMemo(() => {
+    if (isPnk) {
+      return pnkSchedules(scheduleCategories)
+        .map((schedule) => `${schedule.label} · ${schedule.scheduleDay} ${schedule.scheduleTime}`)
+        .join(' · ')
+    }
     if (coverage.template === 'one-week') {
       return Array.from(
         new Set(
@@ -186,7 +214,7 @@ export function CoverageStep({ draft, patch }: CoverageStepProps) {
     return schedulesForTemplate(coverage.template, scheduleCategories)
       .map((schedule) => `${worshipDayName(schedule.weekday)} ${schedule.scheduleTime}`)
       .join(' · ')
-  }, [coverage.template, scheduleCategories])
+  }, [coverage.template, scheduleCategories, isPnk])
 
   /**
    * Writes the coverage plus the derived `pagsasanayDate` / `pagtupadDate`
@@ -246,7 +274,42 @@ export function CoverageStep({ draft, patch }: CoverageStepProps) {
     })
   }
 
+  /**
+   * PNK coverage: the anchor date picks the single week (7 days from it) or
+   * the calendar month, and every PNK schedule occurrence in that window is
+   * auto-added as its own section. Roster and Pagsasanay dates carry over
+   * when the same occurrence is still detected.
+   */
+  const applyPnkAnchor = (
+    template: SuguanCoverageTemplate,
+    anchor: string,
+  ) => {
+    const next: SuguanCoverage = { ...coverage, template, startDate: anchor }
+    const nextSchedules = pnkScheduleSections(
+      next,
+      draft.schedules,
+      scheduleCategories,
+    )
+    const nextEvents = pnkEventsFromSections(nextSchedules)
+    const first = nextSchedules[0]
+    patch({
+      coverage: next,
+      events: nextEvents,
+      date: first?.scheduleDate ?? '',
+      time:
+        (first && scheduleClockTo24h(first.scheduleTime)) || draft.time,
+      pagsasanayDate: first?.pagsasanayDate ?? '',
+      pagtupadDate: first?.scheduleDate ?? '',
+      schedules: nextSchedules,
+      assignments: assignmentsFromSchedules(nextSchedules),
+    })
+  }
+
   const selectTemplate = (template: SuguanCoverageTemplate) => {
+    if (isPnk) {
+      applyPnkAnchor(template, coverage.startDate)
+      return
+    }
     if (template === 'one-week') {
       // A training date entered under Midweek carries over. The whole detected
       // week is auto-populated into the Schedules step immediately, keeping
@@ -301,10 +364,12 @@ export function CoverageStep({ draft, patch }: CoverageStepProps) {
     })
   }
 
+  const coverageOptions = isPnk ? PNK_COVERAGES : COVERAGES
+
   const coverageField = (
     <FieldCard icon={CalendarRange} label="Coverage" tone="violet">
-      <div className="grid grid-cols-3 gap-2">
-        {COVERAGES.map((option) => (
+      <div className={cn('grid gap-2', isPnk ? 'grid-cols-2' : 'grid-cols-3')}>
+        {coverageOptions.map((option) => (
           <ChoiceButton
             key={option.id}
             active={coverage.template === option.id}
@@ -368,11 +433,83 @@ export function CoverageStep({ draft, patch }: CoverageStepProps) {
   const datesField = (
     <FieldCard
       icon={CalendarDays}
-      label="Pagsasanay & Pagtupad"
+      label={isPnk ? 'Coverage dates' : 'Pagsasanay & Pagtupad'}
       required
       tone="amber"
     >
-      {coverage.template === 'one-week' ? (
+      {isPnk ? (
+        <div className="flex flex-col gap-3">
+          {coverage.template === 'one-month' ? (
+            <div className="grid gap-1.5">
+              <Label
+                htmlFor="cw-pnk-month"
+                className="text-xs font-medium text-muted-foreground"
+              >
+                Month
+              </Label>
+              <Input
+                id="cw-pnk-month"
+                type="month"
+                value={coverage.startDate.slice(0, 7)}
+                onChange={(e) =>
+                  applyPnkAnchor(
+                    coverage.template,
+                    e.target.value ? `${e.target.value}-01` : '',
+                  )
+                }
+              />
+            </div>
+          ) : (
+            <div className="grid gap-1.5">
+              <Label
+                htmlFor="cw-pnk-week"
+                className="text-xs font-medium text-muted-foreground"
+              >
+                Week start date
+              </Label>
+              <Input
+                id="cw-pnk-week"
+                type="date"
+                value={coverage.startDate}
+                onChange={(e) =>
+                  applyPnkAnchor(coverage.template, e.target.value)
+                }
+              />
+            </div>
+          )}
+          {draft.schedules.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">
+                Detected schedules
+              </p>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {draft.schedules.map((section) => (
+                  <div
+                    key={section.id}
+                    className="flex items-center gap-2 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1.5"
+                  >
+                    <Check
+                      className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+                      {section.scheduleLabel} · {section.scheduleTime}
+                    </span>
+                    <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                      {section.scheduleDate
+                        ? formatDateKeyNumeric(section.scheduleDate)
+                        : ''}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Enter each schedule&apos;s Pagsasanay date in the Schedules step.
+              </p>
+            </div>
+          )}
+        </div>
+      ) : coverage.template === 'one-week' ? (
         <div className="flex flex-col gap-3">
           {pagsasanayDateInput(
             oneWeekTrainingDate,
@@ -501,7 +638,10 @@ export function CoverageStep({ draft, patch }: CoverageStepProps) {
   const choirField = (
     <FieldCard icon={Music} label="Choir" required tone="rose">
       <div className="grid grid-cols-3 gap-2">
-        {CHOIRS.map((option) => (
+        {(isPnk
+          ? [CHOIRS[2], CHOIRS[0], CHOIRS[1]]
+          : CHOIRS
+        ).map((option) => (
           <ChoiceButton
             key={option.value}
             active={draft.group === option.value}

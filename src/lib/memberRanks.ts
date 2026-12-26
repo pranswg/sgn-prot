@@ -4,6 +4,7 @@ import { isOrganistMembership } from '@/core/constants/memberMembership'
 import {
   ORGANISTA_DUTY_ROLE_NAME,
   findDutyRoleByName,
+  resolvePmDutyRole,
 } from '@/core/constants/dutyRoles'
 
 /**
@@ -65,6 +66,19 @@ export function memberHasRank(
   roles: readonly DutyRole[],
 ): boolean {
   return memberRankIds(member, roles).includes(roleId)
+}
+
+/** Every active member holding the configured Pangulong Mang-aawit rank. */
+export function activePangulongMembers<M extends RankMember & { isActive?: boolean }>(
+  members: readonly M[],
+  roles: readonly DutyRole[],
+): M[] {
+  const pmRole = resolvePmDutyRole(roles)
+  if (!pmRole) return []
+  return members.filter(
+    (member) =>
+      member.isActive === true && memberHasRank(member, pmRole.id, roles),
+  )
 }
 
 /** The names of a member's ranks, in the configured order. */

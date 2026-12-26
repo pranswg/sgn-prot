@@ -7,9 +7,11 @@ import type {
   SuguanDocFormat,
   VoicePosition,
 } from '@/core/types/suguan'
-import { resolvePmDutyRole } from '@/core/constants/dutyRoles'
-import { memberHasRank } from '@/lib/memberRanks'
 import type { AttendanceSheet } from '@/store/attendanceStore'
+import {
+  attendancePangulongMembers,
+  attendancePangulongName,
+} from './attendanceSignatory'
 import {
   DEFAULT_DOC_FORMAT,
   PAPER_SIZE_LABELS,
@@ -61,6 +63,12 @@ interface AttendanceDialogProps {
   onOpenChange: (open: boolean) => void
   choir: Choir
   members: Member[]
+  /**
+   * The AWS Master List pool the Pangulong Mang-aawit signatory is detected
+   * from. Defaults to `members`; PNK passes the AWS list so its sheets sign
+   * with the AWS Pangulong Mang-aawit instead of looking in PNK.
+   */
+  signatoryMembers?: Member[]
   trainees: Trainee[]
   voices: VoicePosition[]
   dutyRoles: DutyRole[]
@@ -77,18 +85,12 @@ interface AttendanceDialogProps {
   onSave?: (options: AttendanceDialogResult) => void
 }
 
-/** `Juan Dela Cruz` — the display form a sheet stores for its Pangulong. */
-function memberFullName(member: Member): string {
-  return [member.firstName, member.middleName, member.lastName, member.suffix]
-    .filter(Boolean)
-    .join(' ')
-}
-
 export function AttendanceDialog({
   open,
   onOpenChange,
   choir,
   members,
+  signatoryMembers,
   trainees,
   voices,
   dutyRoles,
@@ -102,18 +104,10 @@ export function AttendanceDialog({
   const activeTrainees = trainees.filter(
     (trainee) => trainee.status === 'active',
   )
-  const pangulongRole = resolvePmDutyRole(dutyRoles)
-  const pangulongMembers = activeMembers
-    .filter(
-      (member) =>
-        pangulongRole !== undefined &&
-        memberHasRank(member, pangulongRole.id, dutyRoles),
-    )
-    .sort((left, right) =>
-      `${left.lastName} ${left.firstName}`.localeCompare(
-        `${right.lastName} ${right.firstName}`,
-      ),
-    )
+  const pangulongMembers = attendancePangulongMembers(
+    signatoryMembers ?? members,
+    dutyRoles,
+  )
   const lastSavedDate = sheet?.dates[sheet.dates.length - 1]
   const [dateDraft, setDateDraft] = useState<DateKey>(
     lastSavedDate ?? todayPHT(),
@@ -141,8 +135,9 @@ export function AttendanceDialog({
     const name = sheet?.pangulongName
     if (!name) return ''
     return (
-      pangulongMembers.find((member) => memberFullName(member) === name)?.id ??
-      ''
+      pangulongMembers.find(
+        (member) => attendancePangulongName(member) === name,
+      )?.id ?? ''
     )
   })
   const [separateChoirs, setSeparateChoirs] = useState(
@@ -184,14 +179,13 @@ export function AttendanceDialog({
       setError('Add at least one attendance date.')
       return null
     }
-    const selectedPangulong = isPnk
-      ? undefined
-      : pangulongMembers.find((member) => member.id === pangulongMemberId) ??
-        (pangulongMembers.length === 1 ? pangulongMembers[0] : undefined)
-    if (!isPnk && !selectedPangulong) {
+    const selectedPangulong =
+      pangulongMembers.find((member) => member.id === pangulongMemberId) ??
+      (pangulongMembers.length === 1 ? pangulongMembers[0] : undefined)
+    if (!selectedPangulong) {
       setError(
         pangulongMembers.length === 0
-          ? 'No active Pangulong Mang-aawit is available in the Master List.'
+          ? 'No active Pangulong Mang-aawit is available in the AWS Master List.'
           : 'Select an active Pangulong Mang-aawit for the signatory.',
       )
       return null
@@ -237,16 +231,7 @@ export function AttendanceDialog({
       separateChoirs: isPnk ? false : separateChoirs,
       lastNameFirst,
       docFormat,
-      pangulongName: selectedPangulong
-        ? [
-            selectedPangulong.firstName,
-            selectedPangulong.middleName,
-            selectedPangulong.lastName,
-            selectedPangulong.suffix,
-          ]
-            .filter(Boolean)
-            .join(' ')
-        : '',
+      pangulongName: attendancePangulongName(selectedPangulong),
     }
   }
 
@@ -411,42 +396,42 @@ export function AttendanceDialog({
             </span>
           </label>
 
-          {!isPnk && (
-            <section className="space-y-2">
-              <Label htmlFor="master-attendance-pangulong">
-                Pangulong Mang-aawit signatory
-              </Label>
-              <Select
-                value={pangulongMemberId}
-                onValueChange={(value) => {
-                  setPangulongMemberId(value)
-                  setError('')
-                }}
-              >
-                <SelectTrigger id="master-attendance-pangulong">
-                  <SelectValue
-                    placeholder={
-                      pangulongMembers.length === 1
-                        ? `${pangulongMembers[0].firstName} ${pangulongMembers[0].lastName}`
-                        : 'Select Pangulong Mang-aawit'
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {pangulongMembers.map((member) => (
-                    <SelectItem key={member.id} value={member.id}>
-                      {[member.lastName, member.firstName, member.middleName]
-                        .filter(Boolean)
-                        .join(', ')}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Printed under “Naghanda:” with the Pangulong Mang-aawit title.
-              </p>
-            </section>
-          )}
+          <section className="space-y-2">
+            <Label htmlFor="master-attendance-pangulong">
+              Pangulong Mang-aawit signatory
+            </Label>
+            <Select
+              value={pangulongMemberId}
+              onValueChange={(value) => {
+                setPangulongMemberId(value)
+                setError('')
+              }}
+            >
+              <SelectTrigger id="master-attendance-pangulong">
+                <SelectValue
+                  placeholder={
+                    pangulongMembers.length === 1
+                      ? `${pangulongMembers[0].firstName} ${pangulongMembers[0].lastName}`
+                      : 'Select Pangulong Mang-aawit'
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {pangulongMembers.map((member) => (
+                  <SelectItem key={member.id} value={member.id}>
+                    {[member.lastName, member.firstName, member.middleName]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {isPnk
+                ? 'Detected from the active Pangulong Mang-aawit in the AWS Master List, then printed under “Naghanda:”.'
+                : 'Printed under “Naghanda:” with the Pangulong Mang-aawit title.'}
+            </p>
+          </section>
 
           {!isPnk && (
             <section className="space-y-3 rounded-md border p-3">

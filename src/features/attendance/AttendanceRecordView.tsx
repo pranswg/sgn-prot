@@ -58,6 +58,8 @@ interface AttendanceRecordViewProps {
   members: Member[]
   trainees: Trainee[]
   voices: StoredVoice[]
+  /** Signatory detected from the AWS Master List for sheets saved before it existed. */
+  fallbackPangulongName?: string
   canEditMembers: boolean
   onClose: () => void
   /**
@@ -231,6 +233,7 @@ export function AttendanceRecordView({
   members,
   trainees,
   voices,
+  fallbackPangulongName = '',
   canEditMembers,
   onClose,
   onEdit,
@@ -483,6 +486,8 @@ export function AttendanceRecordView({
               ),
               voices,
               selectedVoiceIds: latest.voiceIds,
+              pangulongName:
+                latest.pangulongName.trim() || fallbackPangulongName,
               filename: fileName,
               choir,
             }

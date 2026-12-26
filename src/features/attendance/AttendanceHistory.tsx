@@ -69,6 +69,8 @@ interface AttendanceHistoryProps {
   choir: Choir
   members: Member[]
   trainees: Trainee[]
+  /** Signatory detected from the AWS Master List for sheets saved before it existed. */
+  fallbackPangulongName?: string
   canEditMembers: boolean
   onOpen: (id: string) => void
   onCreate?: () => void
@@ -139,6 +141,7 @@ export function AttendanceHistory({
   choir,
   members,
   trainees,
+  fallbackPangulongName = '',
   canEditMembers,
   onOpen,
   onCreate,
@@ -275,6 +278,8 @@ export function AttendanceHistory({
               trainees: activeTrainees,
               voices,
               selectedVoiceIds: sheet.voiceIds,
+              pangulongName:
+                sheet.pangulongName.trim() || fallbackPangulongName,
               filename: fileName,
               choir,
             }

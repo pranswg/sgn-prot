@@ -67,7 +67,7 @@ export async function createAttendanceWordBlob(
   } = options
 
   if (!title.trim()) throw new Error('Enter a title for the attendance sheet.')
-  if (choir === 'aws' && !pangulongName.trim()) {
+  if (!pangulongName.trim()) {
     throw new Error('Select an active Pangulong Mang-aawit for the signatory.')
   }
   if (dates.length === 0 || dates.some((date) => !isDateKey(date))) {
@@ -130,7 +130,7 @@ export async function createAttendanceWordBlob(
     (format.tableSpacingBeforePt ?? 0) + (format.tableSpacingAfterPt ?? 0)
   const baseMemberRowHeight = Math.max(26, nameFontSize * 1.8)
   const baseSectionRowHeight = 22
-  const signatureReservePt = 20 + 30 + (choir === 'aws' ? 54 : 0)
+  const signatureReservePt = 20 + 30 + 54
   const firstPageHeightFor = (tableTopPt: number) =>
     pageBottomPt - tableTopPt - tableHeaderHeightPt - 32
   const firstFinalPageHeightFor = (tableTopPt: number) =>
@@ -412,7 +412,7 @@ export async function createAttendanceWordBlob(
           }),
         )
 
-        if (pageIndex === totalPages && choir === 'aws') {
+        if (pageIndex === totalPages) {
           const pageRowsHeight = pageRows.reduce(
             (height, row) =>
               height +

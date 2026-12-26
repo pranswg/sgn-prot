@@ -105,7 +105,7 @@ test('creates a Word attendance sheet with the configured page and signatory', a
   )
 })
 
-test('creates a PNK Word attendance sheet without requiring a signatory', async () => {
+test('prints the Pangulong Mang-aawit signatory on a PNK attendance sheet', async () => {
   const blob = await createAttendanceWordBlob({
     members: [member],
     trainees: [],
@@ -120,14 +120,40 @@ test('creates a PNK Word attendance sheet without requiring a signatory', async 
     lastNameFirst: false,
     docFormat: { ...DEFAULT_DOC_FORMAT, paperSize: 'letter' },
     choir: 'pnk',
-    pangulongName: '',
+    pangulongName: 'Maria Santos',
     filename: 'pnk-attendance.docx',
   })
 
   assert.ok(blob.size > 0)
   const documentXml = await attendanceDocumentXml(blob)
   assert.match(documentXml, /<w:t[^>]*>10\/17\/2026<\/w:t>[\s\S]*<w:t[^>]*>Lagda<\/w:t>/)
-  assert.doesNotMatch(documentXml, /<w:t[^>]*>Naghanda:<\/w:t>/)
+  assert.match(documentXml, /<w:t[^>]*>Naghanda:<\/w:t>/)
+  assert.match(documentXml, /<w:t[^>]*>Maria Santos<\/w:t>/)
+  assert.match(documentXml, /<w:t[^>]*>Pangulong Mang-aawit<\/w:t>/)
+})
+
+test('a PNK attendance sheet requires the detected signatory', async () => {
+  await assert.rejects(
+    () =>
+      createAttendanceWordBlob({
+        members: [member],
+        trainees: [],
+        voices,
+        dates: ['2026-10-17'],
+        title: 'Attendance Sheet',
+        groupByVoice: false,
+        selectedVoiceIds: [],
+        includeNagsasanayMen: false,
+        includeNagsasanayWomen: false,
+        separateChoirs: false,
+        lastNameFirst: false,
+        docFormat: { ...DEFAULT_DOC_FORMAT, paperSize: 'letter' },
+        choir: 'pnk',
+        pangulongName: '',
+        filename: 'pnk-attendance.docx',
+      }),
+    /Pangulong Mang-aawit/,
+  )
 })
 
 test('separates Babae and Lalaki sheets with their Nagsasanay groups', async () => {
@@ -228,7 +254,7 @@ test('prints the sheet title once and keeps the landscape page size correct', as
       orientation: 'landscape',
     },
     choir: 'pnk',
-    pangulongName: '',
+    pangulongName: 'Maria Santos',
     filename: 'landscape-attendance.docx',
   })
 

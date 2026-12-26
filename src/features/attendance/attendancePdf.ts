@@ -76,7 +76,7 @@ export async function exportAttendancePdf(
     filename,
   } = options
   if (!title.trim()) throw new Error('Enter a title for the attendance sheet.')
-  if (choir === 'aws' && !pangulongName.trim()) {
+  if (!pangulongName.trim()) {
     throw new Error('Select an active Pangulong Mang-aawit for the signatory.')
   }
   if (dates.length === 0 || dates.some((date) => !isDateKey(date))) {
@@ -149,7 +149,7 @@ export async function exportAttendancePdf(
   // adds to it without ever changing the font size.
   const baseMemberRowHeight = Math.max(26, nameFontSize * 1.8)
   const baseSectionRowHeight = 22
-  const signatureReserve = 20 + 30 + (choir === 'aws' ? 54 : 0)
+  const signatureReserve = 20 + 30 + 54
   const regularPageHeight =
     pageBottom - continuationTableTop - tableHeaderHeight - 32
   const finalPageHeight =
@@ -320,7 +320,7 @@ export async function exportAttendancePdf(
           pageBottom - 3,
           { align: 'right' },
         )
-        if (pageNumber === totalPages && choir === 'aws') {
+        if (pageNumber === totalPages) {
           const lastTableBottom =
             headerY +
             tableHeaderHeight +

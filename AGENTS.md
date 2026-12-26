@@ -1012,7 +1012,15 @@ boundaries, so a change in one feature rarely reaches another.
   renderer only alongside the other. Attendance's Normal name size is 9 pt (not
   the Suguan preset's 11 pt), dates and "Lagda" share one tight 36 pt header
   row, and the separated Babae / Lalaki sheets are an AWS-only checkbox that is
-  off by default — PNK stays one Babae/Lalaki sheet.
+  off by default — PNK stays one Babae/Lalaki sheet. **Every attendance sheet
+  prints the "Naghanda:" Pangulong Mang-aawit signature block, PNK included,
+  and the signatory is detected from the active Pangulong Mang-aawit in the AWS
+  Master List** (`attendanceSignatory.ts` / `activePangulongMembers`): PNK's
+  Master List has no rank sections, so PNK sheets read the AWS list rather than
+  the PNK roster, and the dialog's picker lists those AWS candidates. Sheets
+  saved before this rule fall back to the detected AWS signatory at export;
+  both `attendancePdf.ts` and `attendanceWord.ts` reserve the signature space
+  for PNK too.
 - **Attendance sheets are editable after they are created.** The same
   `AttendanceDialog` is the edit window: pass it a `sheet` and it opens on that
   sheet's own settings (title, dates, grouping, trainees, separate sheets,

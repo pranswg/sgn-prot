@@ -13,6 +13,10 @@ import { belongsInMasterList } from '@/lib/memberHistory'
 import { attendanceExportDocumentName } from '@/lib/exportNaming'
 import type { Choir } from '@/core/types/member'
 import {
+  attendanceSignatoryMembers,
+  detectedAttendancePangulongName,
+} from './attendanceSignatory'
+import {
   AttendanceDialog,
   type AttendanceDialogResult,
   type AttendanceExportFormat,
@@ -75,6 +79,17 @@ export function AttendancePage({ choir = 'aws' }: { choir?: Choir }) {
   const directoryMembers = useMemo(
     () => members.filter(belongsInMasterList),
     [members],
+  )
+
+  // Attendance always signs with the AWS Master List's Pangulong Mang-aawit,
+  // including PNK sheets, which have no rank sections of their own.
+  const signatoryMembers = useMemo(
+    () => attendanceSignatoryMembers(allMembers),
+    [allMembers],
+  )
+  const detectedPangulongName = useMemo(
+    () => detectedAttendancePangulongName(signatoryMembers, dutyRoles),
+    [signatoryMembers, dutyRoles],
   )
 
   const choirLabel = CHOIR_LABELS[choir]
@@ -157,6 +172,7 @@ export function AttendancePage({ choir = 'aws' }: { choir?: Choir }) {
           members={members}
           trainees={trainees}
           voices={voices}
+          fallbackPangulongName={detectedPangulongName}
           canEditMembers={canEditMembers}
           onClose={() => setOpenSheetId(null)}
           onEdit={canEditMembers ? () => setEditingId(sheet.id) : undefined}
@@ -180,6 +196,7 @@ export function AttendancePage({ choir = 'aws' }: { choir?: Choir }) {
             choir={choir}
             members={members}
             trainees={trainees}
+            fallbackPangulongName={detectedPangulongName}
             canEditMembers={canEditMembers}
             onOpen={(id) => setOpenSheetId(id)}
             onCreate={canCreateSheet ? () => setSetupOpen(true) : undefined}
@@ -194,6 +211,7 @@ export function AttendancePage({ choir = 'aws' }: { choir?: Choir }) {
           onOpenChange={setSetupOpen}
           choir={choir}
           members={directoryMembers}
+          signatoryMembers={signatoryMembers}
           trainees={trainees}
           voices={voices}
           dutyRoles={dutyRoles}
@@ -212,6 +230,7 @@ export function AttendancePage({ choir = 'aws' }: { choir?: Choir }) {
           }}
           choir={choir}
           members={directoryMembers}
+          signatoryMembers={signatoryMembers}
           trainees={trainees}
           voices={voices}
           dutyRoles={dutyRoles}
